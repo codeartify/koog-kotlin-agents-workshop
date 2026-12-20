@@ -455,3 +455,7 @@ mvn -B -ntp -Ddocker.compose.skip=true clean verify
 - Both services use PostgreSQL for data storage.
 - `fitness_management_system` uses Axon with PostgreSQL-backed event storage.
 - Kafka is used only for cross-service integration, not as the Axon event store.
+
+## Transformation plans
+
+[Try the trainer workflow, configure Koog and run the tests](TRANSFORMATIONS.md). Use synthetic workshop data only.

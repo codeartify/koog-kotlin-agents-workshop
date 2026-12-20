@@ -1,0 +1,103 @@
+package com.codeartify.membership.transformation
+
+import com.codeartify.membership.customer_cache.CustomerCacheRepository
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.springframework.boot.ApplicationArguments
+import org.springframework.boot.ApplicationRunner
+import org.springframework.core.io.ClassPathResource
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
+import org.springframework.stereotype.Repository
+import org.springframework.web.bind.annotation.*
+import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDate
+import java.time.Period
+
+data class Member(val id: String, val name: String, val age: Int)
+data class Review(val intake: Intake, val plan: Plan, val confirmed: Boolean)
+data class Entry(val id: Long, val review: Review)
+data class RequestDraft(val intake: Intake, val useAgent: Boolean = false)
+
+@Repository
+class ReviewStore(private val db: JdbcTemplate, private val json: ObjectMapper) : ApplicationRunner {
+    override fun run(args: ApplicationArguments) {
+        ResourceDatabasePopulator(ClassPathResource("transformation.sql")).execute(requireNotNull(db.dataSource))
+    }
+
+    fun catalog() = Catalog(
+        db.query("select * from transformation_item where active order by kind,id") { r, _ ->
+            Item(r.getString("id"), r.getString("kind"), r.getString("label"), r.getObject("chf") as Int?)
+        },
+        db.query("select * from transformation_guide where active order by id") { r, _ ->
+            Guide(r.getString("id"), r.getString("title"), r.getString("instruction"), r.getString("source"))
+        }
+    )
+
+    fun history(id: String) = db.query(
+        "select id,snapshot from transformation_review where customer_id=? order by id desc",
+        { r, _ -> Entry(r.getLong("id"), json.readValue(r.getString("snapshot"), Review::class.java)) }, id
+    )
+
+    fun append(id: String, review: Review): Long = requireNotNull(db.queryForObject(
+        "insert into transformation_review(customer_id,snapshot) values (?,?::jsonb) returning id",
+        Long::class.java, id, json.writeValueAsString(review)
+    ))
+}
+
+@RestController
+@RequestMapping("/api/transformations")
+class TransformationController(
+    private val customers: CustomerCacheRepository, private val store: ReviewStore,
+    private val agent: PlanningAgent
+) {
+    @GetMapping("/catalog")
+    fun catalog() = store.catalog()
+
+    @GetMapping("/members")
+    fun members() = customers.findAllByOrderByNameAsc().map {
+        Member(it.id, it.name, Period.between(it.dateOfBirth, LocalDate.now()).years)
+    }.filter { it.age in 18..100 }
+
+    @GetMapping("/{id}/history")
+    fun history(@PathVariable id: String) = store.history(id)
+
+    private fun member(id: String) = customers.findById(id).orElseThrow {
+        ResponseStatusException(HttpStatus.NOT_FOUND)
+    }.also { require(Period.between(it.dateOfBirth, LocalDate.now()).years in 18..100) }
+
+    @PostMapping("/{id}/draft")
+    suspend fun draft(@PathVariable id: String, @RequestBody request: RequestDraft): Draft {
+        member(id)
+        val c = store.catalog()
+        val i = request.intake
+        c.checkIntake(i)
+        if (!request.useAgent) return Draft(template(c,i).also { c.validate(i,it) }, listOf("Local template"))
+        val previous = store.history(id).firstOrNull { it.review.intake.reading.date < i.reading.date }
+        return agent.draft(c, i, previous?.review?.intake?.reading)
+    }
+
+    @PostMapping("/{id}/reviews")
+    fun save(@PathVariable id: String, @RequestBody review: Review): Long {
+        member(id)
+        require(review.confirmed)
+        store.catalog().validate(review.intake, review.plan)
+        return store.append(id, review)
+    }
+
+    @GetMapping("/{id}/reviews/{version}/pdf")
+    fun pdf(@PathVariable id: String, @PathVariable version: Long): ResponseEntity<ByteArray> {
+        val name = member(id).name
+        val saved = history(id).find { it.id == version }?.review ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        val c = catalog()
+        require(saved.confirmed)
+        c.validate(saved.intake, saved.plan)
+        return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=transformation-$version.pdf")
+            .header("Cache-Control", "no-store").header("Content-Type", "application/pdf")
+            .body(customerPdf(name, saved, c))
+    }
+
+    @ExceptionHandler(IllegalArgumentException::class)
+    fun invalid() = ResponseEntity.unprocessableEntity().body("Review intake, equipment, weeks, nutrition or offer eligibility.")
+}

@@ -1,0 +1,383 @@
+<main>
+  <div class="intro">
+    <div>
+      <small>TRAINER WORKSPACE</small>
+      <h1>Transformation plans</h1>
+    </div>
+    <label
+      >Customer · adults only
+      <select [ngModel]="member" (ngModelChange)="choose($event)" [disabled]="busy()">
+        <option value="">Select a customer</option>
+        @for (m of members; track m.id) {
+          <option [value]="m.id">{{ m.name }} · {{ m.age }}</option>
+        }
+      </select>
+    </label>
+  </div>
+  @if (!member) {
+    <section>
+      <h2>Start with a conversation</h2>
+      <p>Select an adult customer to open previous reviews or prepare a new assessment.</p>
+      <div class="steps">
+        @for (
+          step of ['Intake & goals', 'Movement & strength', 'Plan & review', 'Customer PDF'];
+          track step
+        ) {
+          <strong>0{{ $index + 1 }}　{{ step }}</strong>
+        }
+      </div>
+    </section>
+  } @else {
+    <fieldset [disabled]="busy()">
+      @if (history.length) {
+        <details>
+          <summary>
+            {{ history.length }} saved reviews · {{ history[0].review.intake.reading.date }} latest
+            saved
+          </summary>
+          @for (entry of history; track entry.id) {
+            @let r = entry.review.intake.reading;
+            <div class="row">
+              <strong>#{{ entry.id }} · {{ r.date }}</strong>
+              <span
+                >{{ r.weight }} kg · waist {{ r.waist ?? '–' }} cm · muscle {{ r.muscle ?? '–' }} kg
+                · fat {{ r.fat ?? '–' }} kg</span
+              >
+              @for (s of r.strength; track s.machine) {
+                <span>{{ s.machine }} {{ s.kg }} kg</span>
+              }
+              <button (click)="open(entry)">Open</button
+              ><button (click)="open(entry, true)">New check-in</button>
+            </div>
+          }
+        </details>
+      }
+      @if (!plan) {
+        <section>
+          <small>01　/　ANAMNESIS</small>
+          <h2>Customer story</h2>
+          <div class="grid">
+            @for (field of fields; track field[0]) {
+              <label
+                >{{ field[1]
+                }}<textarea
+                  [(ngModel)]="i[field[0]]"
+                  maxlength="1500"
+                  rows="3"
+                  [placeholder]="
+                    field[0] === 'notes' ? 'Optional' : 'Include relevant details or state none'
+                  "
+                ></textarea>
+              </label>
+            }
+          </div>
+          <div class="grid numbers">
+            <label>Age<input type="number" [(ngModel)]="i.age" /></label>
+            <label>Days per week<input type="number" min="1" max="6" [(ngModel)]="i.days" /></label>
+            <label
+              >Goal<select [(ngModel)]="i.focus">
+                <option value="maintain">Maintain</option>
+                <option value="fat">Lose fat</option>
+                <option value="gain">Gain muscle</option>
+                <option value="both">Lose fat & gain muscle</option>
+              </select></label
+            >
+            <label
+              >Maintenance kcal/day<input
+                type="number"
+                [(ngModel)]="i.maintenance"
+                placeholder="Trainer estimate"
+            /></label>
+          </div>
+        </section>
+        <section>
+          <small>02　/　MEASUREMENTS</small>
+          <h2>Body composition & movement</h2>
+          <div class="row">
+            <label
+              >seca TableView · CSV<input type="file" #file accept=".csv" (change)="upload(file)"
+            /></label>
+            @if (visits.length) {
+              <label
+                >Choose one of {{ visits.length }} visits<select
+                  #visit
+                  (change)="importVisit(visit.value)"
+                >
+                  <option value="">Select measurement</option>
+                  @for (v of visits; track $index) {
+                    <option [value]="$index">{{ v.label }} · {{ v.weight }} kg</option>
+                  }
+                </select></label
+              >
+            }
+            <label>Measurement date<input type="date" [(ngModel)]="i.reading.date" /></label>
+          </div>
+          <p>
+            Verify the customer and date. Weight is required. Importing replaces the body readings
+            and clears waist.
+          </p>
+          <div class="grid numbers">
+            @for (field of readings; track field[0]) {
+              <label
+                >{{ field[1] }}<input type="number" step="any" [(ngModel)]="i.reading[field[0]]"
+              /></label>
+            }
+          </div>
+          <label
+            >Walking analysis<textarea
+              rows="2"
+              [(ngModel)]="i.reading.gait"
+              placeholder="Pace, symmetry, discomfort, trainer observations"
+            ></textarea>
+          </label>
+          <h3>EGYM maximum strength</h3>
+          @for (s of i.reading.strength; track $index) {
+            <div class="row">
+              <select aria-label="Strength machine" [(ngModel)]="s.machine">
+                @for (m of egym; track m.id) {
+                  <option [value]="m.id">{{ m.label }}</option>
+                }
+              </select>
+              <label>Maximum kg<input type="number" step="any" [(ngModel)]="s.kg" /></label>
+              <button (click)="i.reading.strength.splice($index, 1)">Remove</button>
+            </div>
+          }
+          <button (click)="addStrength()" [disabled]="i.reading.strength.length >= egym.length">
+            + Add machine
+          </button>
+          <h3>Include these stations</h3>
+          <p>Optional · The agent may suggest additional stations from this catalogue.</p>
+          <div class="row">
+            @for (m of machines; track m.id) {
+              <label class="chip"
+                ><input
+                  type="checkbox"
+                  [checked]="i.selected.includes(m.id)"
+                  (change)="toggle(i.selected, m.id)"
+                />{{ m.label }}</label
+              >
+            }
+          </div>
+        </section>
+        <section>
+          <small>03　/　PREFERENCES</small>
+          <h2>What fits their schedule?</h2>
+          <div class="grid">
+            <label
+              >Commitment<select [(ngModel)]="i.commitment">
+                <option value="assessment">Assessment only</option>
+                <option value="trial">4-week trial</option>
+                <option value="quarter">Unsure · 3 months</option>
+                <option value="year">Ready for 12 months</option>
+              </select></label
+            >
+            <label
+              >Additional reviews<select [(ngModel)]="i.support">
+                <option value="none">None</option>
+                <option value="single">One</option>
+                <option value="four">4 reviews</option>
+                <option value="twelve">12 reviews</option>
+              </select></label
+            >
+          </div>
+          <label class="chip"
+            ><input type="checkbox" [(ngModel)]="i.running" />Interested in running school</label
+          >
+          <hr />
+          <label class="chip"
+            ><input type="checkbox" [(ngModel)]="i.screened" />I checked suitability for exercise
+            and nutrition coaching, including any clearance needed.</label
+          >
+          <label class="chip"
+            ><input type="checkbox" [(ngModel)]="cloud" />Use Koog · I have permission to send these
+            health details, notes and the previous reading to Google.</label
+          >
+          <p>
+            Workshop only. Use synthetic data and omit identifying information. The local template
+            uses fixed coaching text.
+          </p>
+          <button class="primary" [disabled]="!i.screened" (click)="draft()">
+            {{ cloud ? 'Generate with Koog' : 'Create local draft' }} →
+          </button>
+        </section>
+      } @else {
+        <div (input)="changed()" (change)="changed()">
+          <section>
+            <div class="row">
+              <small
+                >{{ version ? 'SAVED #' + version : 'DRAFT' }}　/　{{ i.reading.date }}　·　{{
+                  i.days
+                }}
+                DAYS PER WEEK</small
+              >
+              <button (click)="plan = null; changed()">Edit intake & regenerate</button>
+            </div>
+            <h2>{{ i.goals }}</h2>
+            <p>{{ trace.join(' · ') }}</p>
+            <p>
+              Session A for full body, alternate A and B for a split. Each phase starts after the
+              previous one.
+            </p>
+            @for (phase of plan.phases; track $index; let n = $index) {
+              <article>
+                <div class="row">
+                  <strong>Phase {{ n + 1 }}</strong
+                  ><label
+                    >Through week<input
+                      type="number"
+                      min="1"
+                      max="52"
+                      [(ngModel)]="phase.throughWeek"
+                  /></label>
+                  <button
+                    [disabled]="plan.phases.length === 1"
+                    (click)="plan.phases.splice(n, 1); changed()"
+                  >
+                    Remove phase
+                  </button>
+                </div>
+                <label>Progression<textarea rows="2" [(ngModel)]="phase.focus"></textarea></label>
+                @for (ex of phase.exercises; track $index) {
+                  <div class="exercise">
+                    <label
+                      >Machine<select [(ngModel)]="ex.machine">
+                        @for (m of machines; track m.id) {
+                          <option [value]="m.id">{{ m.label }}</option>
+                        }
+                      </select></label
+                    >
+                    <label
+                      >Session<select [(ngModel)]="ex.session">
+                        <option>A</option>
+                        @if (i.days > 1) {
+                          <option>B</option>
+                        }
+                      </select></label
+                    >
+                    <label>Sets<input type="number" min="1" max="5" [(ngModel)]="ex.sets" /></label>
+                    <label
+                      >Reps<input type="number" min="1" max="30" [(ngModel)]="ex.reps"
+                    /></label>
+                    <button
+                      (click)="phase.exercises.splice($index, 1); changed()"
+                      aria-label="Remove exercise"
+                    >
+                      ×
+                    </button>
+                  </div>
+                }
+                <button
+                  (click)="
+                    phase.exercises.push({
+                      machine: machines[0].id,
+                      session: 'A',
+                      sets: 1,
+                      reps: 10,
+                    });
+                    changed()
+                  "
+                >
+                  + Exercise
+                </button>
+              </article>
+            }
+            <button
+              (click)="plan.phases.push({ throughWeek: 52, focus: '', exercises: [] }); changed()"
+            >
+              + Phase
+            </button>
+            <h3>Trainer reviews · repeat gait, seca and EGYM testing</h3>
+            <div class="row">
+              @for (w of plan.checkIns; track $index) {
+                <label>Week<input type="number" [(ngModel)]="plan.checkIns[$index]" /></label>
+                <button
+                  (click)="plan.checkIns.splice($index, 1); changed()"
+                  aria-label="Remove check-in"
+                >
+                  ×
+                </button>
+              }
+              <button
+                (click)="
+                  plan.checkIns.push(plan.phases[plan.phases.length - 1].throughWeek); changed()
+                "
+              >
+                + Review
+              </button>
+            </div>
+          </section>
+          <section>
+            <small>DAILY TARGETS　/　TRAINER ESTIMATE</small>
+            <h2>{{ totals }} kcal</h2>
+            <div class="grid numbers">
+              <label>Protein · g<input type="number" [(ngModel)]="plan.macros.protein" /></label>
+              <label>Carbohydrate · g<input type="number" [(ngModel)]="plan.macros.carbs" /></label>
+              <label>Fat · g<input type="number" [(ngModel)]="plan.macros.fat" /></label>
+            </div>
+            <div class="grid">
+              @for (field of sections; track field[0]) {
+                <label
+                  >{{ field[1] }}<textarea rows="5" [(ngModel)]="plan[field[0]]"></textarea>
+                </label>
+              }
+            </div>
+            <details>
+              <summary>Coaching references</summary>
+              @for (g of guides; track g.id) {
+                <h3>{{ g.title }}</h3>
+                <p>{{ g.instruction }}</p>
+                {{ g.source }}
+              }
+            </details>
+          </section>
+          <section>
+            <small>TRAINER ONLY　/　NO PURCHASE</small>
+            <h2>Suggested services</h2>
+            @for (o of options; track o.id) {
+              <label class="chip"
+                ><input
+                  type="checkbox"
+                  [checked]="plan.offers.includes(o.id)"
+                  (change)="toggle(plan.offers, o.id)"
+                />{{ o.label }} · {{ o.chf === null ? 'Price on request' : 'CHF ' + o.chf }}</label
+              >
+            }
+            @if (plan.offers.includes('year')) {
+              <p>Includes one freely scheduled 30-minute review with repeat measurements.</p>
+              @if (plan.offers.includes('assessment') && credit) {
+                <p>
+                  Credit the CHF {{ credit.assessment }} assessment on conversion. CHF
+                  {{ credit.balance }} remaining on the annual fee before other charges.
+                </p>
+              }
+            }
+            <label
+              >Reason for recommendation<textarea [(ngModel)]="plan.rationale"></textarea>
+            </label>
+          </section>
+        </div>
+        <section>
+          @if (version) {
+            <a class="primary" [href]="url + '/reviews/' + version + '/pdf'" download
+              >Download customer PDF ↓</a
+            >
+          } @else {
+            <label class="chip"
+              ><input type="checkbox" [(ngModel)]="confirmed" />I checked the equipment, advice,
+              sources and customer-facing text for accuracy and privacy.</label
+            >
+            <button class="primary" [disabled]="!confirmed" (click)="save()">
+              Approve & save for PDF
+            </button>
+          }
+        </section>
+      }
+    </fieldset>
+  }
+  @if (busy()) {
+    <div role="status">Working…</div>
+  }
+  @if (error()) {
+    <div role="alert">{{ error() }}</div>
+  }
+</main>

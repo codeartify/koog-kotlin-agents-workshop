@@ -1,3 +1,4 @@
+import { Transformation } from './transformation';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -33,12 +34,13 @@ interface ConversationMessage {
 
 @Component({
   selector: 'app-root',
-  imports: [],
+  imports: [Transformation],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
+  protected readonly planning = signal(false);
   private readonly http = inject(HttpClient);
   private readonly conversationId = crypto.randomUUID();
 
