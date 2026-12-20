@@ -69,7 +69,8 @@ class PlanningAgent(
                 energy sleep) before answering. Use only returned IDs. Never diagnose, prescribe rehab,
                 expose medical history or private notes, quote prices, name products or machines in prose.
                 Respond in English. Adapt the supplied template to goals, habits, availability, movement,
-                measured strength and change since previous reading. Address limitations first with suitable
+                measured strength and change since previous reading. An empty gait field means unassessed.
+                Never infer gait findings when observations are missing. Address limitations first with suitable
                 mobility and technique. Respect selected stations, add relevant ones only. Plan progressive
                 phases up to week 52, A for full body or alternate A/B if useful. Sets 1–5, reps 1–30.
                 Give concrete coaching cues and a walking or running lesson. Set sorted unique review weeks

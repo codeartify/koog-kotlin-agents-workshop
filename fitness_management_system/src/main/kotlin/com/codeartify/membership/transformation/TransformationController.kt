@@ -65,7 +65,7 @@ class TransformationController(
 
     private fun member(id: String) = customers.findById(id).orElseThrow {
         ResponseStatusException(HttpStatus.NOT_FOUND)
-    }.also { require(Period.between(it.dateOfBirth, LocalDate.now()).years in 18..100) }
+    }.also { if (Period.between(it.dateOfBirth, LocalDate.now()).years !in 18..100) throw PlanValidation(listOf("Select a customer aged 18 to 100.")) }
 
     @PostMapping("/{id}/draft")
     suspend fun draft(@PathVariable id: String, @RequestBody request: RequestDraft): Draft {
@@ -81,7 +81,7 @@ class TransformationController(
     @PostMapping("/{id}/reviews")
     fun save(@PathVariable id: String, @RequestBody review: Review): Long {
         member(id)
-        require(review.confirmed)
+        if (!review.confirmed) throw PlanValidation(listOf("Confirm the trainer review before saving."))
         store.catalog().validate(review.intake, review.plan)
         return store.append(id, review)
     }
@@ -91,13 +91,14 @@ class TransformationController(
         val name = member(id).name
         val saved = history(id).find { it.id == version }?.review ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
         val c = catalog()
-        require(saved.confirmed)
+        if (!saved.confirmed) throw PlanValidation(listOf("Confirm the trainer review before export."))
         c.validate(saved.intake, saved.plan)
         return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=transformation-$version.pdf")
             .header("Cache-Control", "no-store").header("Content-Type", "application/pdf")
             .body(customerPdf(name, saved, c))
     }
 
-    @ExceptionHandler(IllegalArgumentException::class)
-    fun invalid() = ResponseEntity.unprocessableEntity().body("Review intake, equipment, weeks, nutrition or offer eligibility.")
+    @ExceptionHandler(PlanValidation::class)
+    fun invalid(error: PlanValidation) = ResponseEntity.unprocessableEntity()
+        .body(mapOf("issues" to error.issues))
 }

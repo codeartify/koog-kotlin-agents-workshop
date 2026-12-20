@@ -22,6 +22,31 @@ class TransformationTest {
         Reading(LocalDate.now(),80.0,gait="private gait",strength=listOf(Strength("leg",80.0))),true)
     private val plan = template(catalog,intake)
 
+    @Test fun `walking observations can be deferred without making up a finding`() {
+        val pending = intake.copy(reading = intake.reading.copy(gait = ""))
+        catalog.validate(pending, template(catalog, pending))
+    }
+
+    @Test fun `all incomplete intake fields are identified without echoing sensitive text`() {
+        val error = assertThrows(PlanValidation::class.java) {
+            catalog.checkIntake(intake.copy(experience = " ", maintenance = 0, diet = ""))
+        }
+        assertEquals(3, error.issues.size)
+        for (field in listOf("experience", "maintenance", "nutrition")) {
+            assertTrue(error.issues.any { field in it })
+        }
+        assertFalse(error.message.orEmpty().contains("private"))
+    }
+
+    @Test fun `saving reports the phase and review problems together`() {
+        val error = assertThrows(PlanValidation::class.java) {
+            catalog.validate(intake, plan.copy(checkIns = listOf(12,12),
+                phases = listOf(plan.phases.last().copy(exercises = emptyList()))))
+        }
+        assertTrue(error.issues.any { "Phase 1" in it })
+        assertTrue(error.issues.any { "review week" in it })
+    }
+
     @Test fun `short commitment does not produce a year or an unsolicited running package`() {
         catalog.validate(intake,plan)
         assertEquals(setOf("assessment","quarter"),plan.offers.toSet())

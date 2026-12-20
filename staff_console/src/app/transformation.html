@@ -28,7 +28,7 @@
       </div>
     </section>
   } @else {
-    <fieldset [disabled]="busy()">
+    <fieldset [disabled]="busy()" (input)="error.set('')">
       @if (history.length) {
         <details>
           <summary>
@@ -56,11 +56,13 @@
         <section>
           <small>01　/　ANAMNESIS</small>
           <h2>Customer story</h2>
+          <p>Complete all customer story fields except private trainer observations.</p>
           <div class="grid">
             @for (field of fields; track field[0]) {
               <label
                 >{{ field[1]
                 }}<textarea
+                  [required]="field[0] !== 'notes'"
                   [(ngModel)]="i[field[0]]"
                   maxlength="1500"
                   rows="3"
@@ -72,8 +74,12 @@
             }
           </div>
           <div class="grid numbers">
-            <label>Age<input type="number" [(ngModel)]="i.age" /></label>
-            <label>Days per week<input type="number" min="1" max="6" [(ngModel)]="i.days" /></label>
+            <label
+              >Age<input type="number" required min="18" max="100" [(ngModel)]="i.age"
+            /></label>
+            <label
+              >Days per week<input type="number" required min="1" max="6" [(ngModel)]="i.days"
+            /></label>
             <label
               >Goal<select [(ngModel)]="i.focus">
                 <option value="maintain">Maintain</option>
@@ -85,6 +91,9 @@
             <label
               >Maintenance kcal/day<input
                 type="number"
+                required
+                min="1200"
+                max="6000"
                 [(ngModel)]="i.maintenance"
                 placeholder="Trainer estimate"
             /></label>
@@ -110,7 +119,9 @@
                 </select></label
               >
             }
-            <label>Measurement date<input type="date" [(ngModel)]="i.reading.date" /></label>
+            <label
+              >Measurement date<input type="date" required [(ngModel)]="i.reading.date"
+            /></label>
           </div>
           <p>
             Verify the customer and date. Weight is required. Importing replaces the body readings
@@ -119,12 +130,18 @@
           <div class="grid numbers">
             @for (field of readings; track field[0]) {
               <label
-                >{{ field[1] }}<input type="number" step="any" [(ngModel)]="i.reading[field[0]]"
+                >{{ field[1]
+                }}<input
+                  type="number"
+                  [required]="field[0] === 'weight'"
+                  step="any"
+                  [(ngModel)]="i.reading[field[0]]"
               /></label>
             }
           </div>
           <label
-            >Walking analysis<textarea
+            >Walking analysis · optional<textarea
+              maxlength="1500"
               rows="2"
               [(ngModel)]="i.reading.gait"
               placeholder="Pace, symmetry, discomfort, trainer observations"
@@ -138,7 +155,15 @@
                   <option [value]="m.id">{{ m.label }}</option>
                 }
               </select>
-              <label>Maximum kg<input type="number" step="any" [(ngModel)]="s.kg" /></label>
+              <label
+                >Maximum kg<input
+                  type="number"
+                  required
+                  step="any"
+                  min="0.1"
+                  max="1500"
+                  [(ngModel)]="s.kg"
+              /></label>
               <button (click)="i.reading.strength.splice($index, 1)">Remove</button>
             </div>
           }
@@ -225,6 +250,7 @@
                   ><label
                     >Through week<input
                       type="number"
+                      required
                       min="1"
                       max="52"
                       [(ngModel)]="phase.throughWeek"
@@ -254,9 +280,11 @@
                         }
                       </select></label
                     >
-                    <label>Sets<input type="number" min="1" max="5" [(ngModel)]="ex.sets" /></label>
                     <label
-                      >Reps<input type="number" min="1" max="30" [(ngModel)]="ex.reps"
+                      >Sets<input type="number" required min="1" max="5" [(ngModel)]="ex.sets"
+                    /></label>
+                    <label
+                      >Reps<input type="number" required min="1" max="30" [(ngModel)]="ex.reps"
                     /></label>
                     <button
                       (click)="phase.exercises.splice($index, 1); changed()"
@@ -289,7 +317,9 @@
             <h3>Trainer reviews · repeat gait, seca and EGYM testing</h3>
             <div class="row">
               @for (w of plan.checkIns; track $index) {
-                <label>Week<input type="number" [(ngModel)]="plan.checkIns[$index]" /></label>
+                <label
+                  >Week<input type="number" required [(ngModel)]="plan.checkIns[$index]"
+                /></label>
                 <button
                   (click)="plan.checkIns.splice($index, 1); changed()"
                   aria-label="Remove check-in"
@@ -297,22 +327,20 @@
                   ×
                 </button>
               }
-              <button
-                (click)="
-                  plan.checkIns.push(plan.phases[plan.phases.length - 1].throughWeek); changed()
-                "
-              >
-                + Review
-              </button>
+              <button (click)="addReview()">+ Review</button>
             </div>
           </section>
           <section>
             <small>DAILY TARGETS　/　TRAINER ESTIMATE</small>
             <h2>{{ totals }} kcal</h2>
             <div class="grid numbers">
-              <label>Protein · g<input type="number" [(ngModel)]="plan.macros.protein" /></label>
-              <label>Carbohydrate · g<input type="number" [(ngModel)]="plan.macros.carbs" /></label>
-              <label>Fat · g<input type="number" [(ngModel)]="plan.macros.fat" /></label>
+              <label
+                >Protein · g<input type="number" required [(ngModel)]="plan.macros.protein"
+              /></label>
+              <label
+                >Carbohydrate · g<input type="number" required [(ngModel)]="plan.macros.carbs"
+              /></label>
+              <label>Fat · g<input type="number" required [(ngModel)]="plan.macros.fat" /></label>
             </div>
             <div class="grid">
               @for (field of sections; track field[0]) {
@@ -378,6 +406,9 @@
     <div role="status">Working…</div>
   }
   @if (error()) {
-    <div role="alert">{{ error() }}</div>
+    <div role="alert">
+      <span>{{ error() }}</span
+      ><button aria-label="Dismiss error" (click)="error.set('')">×</button>
+    </div>
   }
 </main>

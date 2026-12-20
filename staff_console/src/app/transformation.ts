@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -155,6 +155,34 @@ export class Transformation {
     const m = this.plan!.macros;
     return 4 * (m.protein + m.carbs) + 9 * m.fat;
   }
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private validFields() {
+    this.error.set('');
+    const invalid = this.host.nativeElement.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      'input:invalid, textarea:invalid',
+    );
+    if (!invalid) return true;
+    invalid.reportValidity();
+    return false;
+  }
+
+  addReview() {
+    const { phases, checkIns } = this.plan!;
+    const last = phases.at(-1)?.throughWeek ?? 0;
+    for (let week = Math.min(last, 52); week > 0; week--) {
+      if (!checkIns.includes(week)) {
+        checkIns.push(week);
+        checkIns.sort((a, b) => a - b);
+        this.changed();
+        return;
+      }
+    }
+    this.error.set(
+      'No free review week. Check the last phase end week or edit an existing review.',
+    );
+  }
+
   async run(action: () => Promise<void>) {
     this.error.set('');
     this.busy.set(true);
@@ -162,6 +190,10 @@ export class Transformation {
       await action();
     } catch (e) {
       const code = e instanceof HttpErrorResponse ? e.status : 0;
+      if (e instanceof HttpErrorResponse && code === 422 && Array.isArray(e.error?.issues)) {
+        this.error.set(e.error.issues.join('\n'));
+        return;
+      }
       this.error.set(
         code === 503
           ? 'Koog is disabled. Choose the local template or configure Google in the workshop environment.'
@@ -207,6 +239,7 @@ export class Transformation {
     }
   }
   changed() {
+    this.error.set('');
     this.confirmed = false;
     this.version = 0;
   }
@@ -241,6 +274,7 @@ export class Transformation {
     if (next) this.i.reading.strength.push({ machine: next.id, kg: null });
   }
   draft() {
+    if (!this.validFields()) return;
     this.run(async () => {
       const result = await firstValueFrom(
         this.http.post<{ plan: Plan; trace: string[] }>(this.url + '/draft', {
@@ -254,6 +288,7 @@ export class Transformation {
     });
   }
   save() {
+    if (!this.validFields()) return;
     this.run(async () => {
       const review = structuredClone({
         intake: this.i,
