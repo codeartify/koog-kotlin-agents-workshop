@@ -17,25 +17,63 @@ import org.springframework.web.server.ResponseStatusException
 import java.util.concurrent.CopyOnWriteArraySet
 
 enum class MachineAction { ADD, REMOVE }
-data class MachineSuggestion(val machine: String, val action: MachineAction, val reason: String)
-data class AgentProposal(val plan: Plan, val suggestions: List<MachineSuggestion>)
+data class MachineSuggestion(val machine: String, val action: MachineAction, val reason: String) {
+    fun requireExplanation() {
+        require(reason.isNotBlank() && reason.length <= MAX_REASON_LENGTH)
+    }
+
+    private companion object {
+        const val MAX_REASON_LENGTH = 500
+    }
+}
+
+private class TrainerSelection(private val selected: Set<String>) {
+    fun requireApplicable(suggestion: MachineSuggestion) {
+        when (suggestion.action) {
+            MachineAction.ADD -> require(suggestion.machine !in selected)
+            MachineAction.REMOVE -> require(suggestion.machine in selected)
+        }
+    }
+
+    fun requireUnchanged(phase: Phase) {
+        val programmed = phase.exercises.mapTo(mutableSetOf(), Exercise::machine)
+        require(programmed == selected)
+    }
+}
+
+data class AgentProposal(val plan: Plan, val suggestions: List<MachineSuggestion>) {
+    fun requireAdvisoryChangesOnly(intake: Intake, catalog: Catalog) {
+        val selectedIds = intake.selected.toSet()
+        val selection = TrainerSelection(selectedIds)
+
+        requireUniqueSuggestions()
+        suggestions.forEach { suggestion ->
+            require(suggestion.machine in catalog.machines())
+            suggestion.requireExplanation()
+            selection.requireApplicable(suggestion)
+        }
+        plan.phases.forEach(selection::requireUnchanged)
+    }
+
+    private fun requireUniqueSuggestions() {
+        val distinctMachines = suggestions.distinctBy(MachineSuggestion::machine)
+        require(distinctMachines.size == suggestions.size)
+    }
+}
+
 data class Draft(
     val plan: Plan, val trace: List<String>, val suggestions: List<MachineSuggestion> = emptyList()
 )
 
 // Equipment changes are advisory. No model-written exercise may change the trainer's selection.
-fun verifiedDraft(c: Catalog, i: Intake, proposal: AgentProposal, trace: List<String>): Draft {
-    val selected = i.selected.toSet()
-    val suggestions = proposal.suggestions
-    require(suggestions.distinctBy { it.machine }.size == suggestions.size)
-    suggestions.forEach {
-        require(it.machine in c.machines() && it.reason.isNotBlank() && it.reason.length <= 500)
-        require((it.action == MachineAction.REMOVE) == (it.machine in selected))
-    }
-    val plan = proposal.plan.copy(macros = targets(i))
-    require(plan.phases.all { phase -> phase.exercises.map { it.machine }.toSet() == selected })
-    c.validate(i, plan, draft = true)
-    return Draft(plan, trace, suggestions)
+fun verifiedDraft(catalog: Catalog, intake: Intake, proposal: AgentProposal, trace: List<String>): Draft {
+    proposal.requireAdvisoryChangesOnly(intake, catalog)
+
+    val trainerTargets = targets(intake)
+    val plan = proposal.plan.copy(macros = trainerTargets)
+    catalog.validate(intake, plan, draft = true)
+
+    return Draft(plan, trace, proposal.suggestions)
 }
 
 @LLMDescription("Read-only planning tools for one assessment")
