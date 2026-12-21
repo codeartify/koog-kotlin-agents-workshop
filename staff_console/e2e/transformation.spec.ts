@@ -1,0 +1,115 @@
+import { randomUUID } from 'node:crypto';
+import { test, expect, type Page } from '@playwright/test';
+
+const api = 'http://127.0.0.1:18081';
+
+test.beforeEach(async ({ request, page }) => {
+  const id = randomUUID();
+  const customer = {
+    id,
+    name: 'Alex ' + id.slice(0, 8),
+    email: id + '@example.org',
+    dateOfBirth: '1990-05-01',
+  };
+  const created = await request.post(api + '/customer-cache', { data: customer });
+  await expect(created).toBeOK();
+  await page.goto('/');
+  await page.getByRole('combobox', { name: /Customer/ }).selectOption(id);
+  await expect(page.getByLabel('Training goals')).toBeEnabled();
+});
+
+async function section(page: Page, name: string) {
+  await page.getByRole('navigation').getByRole('button', { name, exact: true }).tap();
+}
+
+async function assessment(page: Page) {
+  await page.getByLabel('Training goals').fill('Build strength');
+  await page.getByLabel('Training experience').fill('Beginner');
+  await page.getByLabel(/Conditions, injuries/).fill('None');
+  await page.getByLabel('Meals and nutrition habits').fill('Regular meals');
+  await page.getByLabel(/Sleep, stress/).fill('Seven hours');
+  await page.getByLabel(/Maintenance kcal/).fill('2400');
+  await section(page, 'seca');
+  await page.getByLabel('Weight · kg').fill('80');
+  await section(page, 'Machines');
+  await page.getByRole('checkbox', { name: 'fle-xx Hip' }).check();
+}
+
+async function generate(page: Page) {
+  await section(page, 'Review');
+  await page.getByLabel(/I checked suitability/).check();
+  await page.getByRole('button', { name: /Create local draft/ }).tap();
+}
+
+test('the chosen seca visit supplies the measurements and leaves missing results blank', async ({
+  page,
+}) => {
+  await section(page, 'seca');
+  const csv =
+    '"Wert","Einheit","9 May 2025 at 09:00","1 Mar 2025 at 10:00"\n' +
+    '"Gewicht","kg","78.5","80"\n"Skelettmuskelmasse","kg","","31.3"';
+  await page
+    .getByLabel(/seca TableView/)
+    .setInputFiles({ name: 'visits.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const visit = page.getByRole('combobox', { name: /visits/ });
+  await visit.selectOption({ label: '1 Mar 2025 at 10:00 · 80 kg' });
+  await expect(page.getByLabel('Skeletal muscle · kg')).toHaveValue('31.3');
+  await visit.selectOption({ label: '9 May 2025 at 09:00 · 78.5 kg' });
+  await expect(page.getByLabel('Weight · kg')).toHaveValue('78.5');
+  await expect(page.getByLabel('Skeletal muscle · kg')).toHaveValue('');
+});
+
+test('an incomplete Hub result reopens the relevant assessment panel', async ({ page }) => {
+  await assessment(page);
+  await section(page, 'Flexibility');
+  await page.getByRole('button', { name: /Add flexibility test/ }).tap();
+  await page.getByLabel('Test and side').fill('Left shoulder');
+  await generate(page);
+  await expect(page.getByLabel('Hub result')).toBeFocused();
+});
+
+test('approval creates a downloadable PDF and a reusable check-in', async ({ page }) => {
+  await assessment(page);
+  await section(page, 'Flexibility');
+  await page.getByRole('button', { name: /Add flexibility test/ }).tap();
+  await page.getByLabel('Test and side').fill('Left shoulder');
+  await page.getByLabel('Hub result').fill('75°');
+  await generate(page);
+  const approve = page.getByRole('button', { name: /Approve & save/ });
+  await expect(approve).toBeDisabled();
+  await page.getByLabel(/I checked the equipment/).check();
+  await approve.tap();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: /Download customer PDF/ }).tap();
+  expect(await (await download).failure()).toBeNull();
+
+  const customer = await page.getByRole('combobox', { name: /Customer/ }).inputValue();
+  await page.reload();
+  await page.getByRole('combobox', { name: /Customer/ }).selectOption(customer);
+  await page.getByText(/latest saved/).tap();
+  await expect(page.getByText(/Left shoulder · 75°/)).toBeVisible();
+  await page.getByRole('button', { name: 'New check-in' }).tap();
+  await section(page, 'Flexibility');
+  await expect(page.getByLabel('Test and side')).toHaveValue('Left shoulder');
+  await expect(page.getByLabel('Hub result')).toHaveValue('');
+});
+
+// Replace only the nondeterministic suggestions. The plan still comes from Spring.
+test('a proposed removal needs an explanation and a trainer decision', async ({ page }) => {
+  await assessment(page);
+  await page.route('**/draft', async (route) => {
+    const response = await route.fetch();
+    const draft = await response.json();
+    draft.suggestions = [
+      { action: 'REMOVE', machine: 'hip', reason: 'Recheck hip mobility first.' },
+    ];
+    await route.fulfill({ response, json: draft });
+  });
+  await generate(page);
+  await expect(page.getByText('Recheck hip mobility first.')).toBeVisible();
+  const machine = page.getByRole('combobox', { name: 'Machine', exact: true });
+  await expect(machine).toHaveValue('hip');
+  await page.getByRole('button', { name: 'Keep machine' }).tap();
+  await expect(machine).toHaveValue('hip');
+  await expect(page.getByLabel(/I checked the equipment/)).toBeVisible();
+});

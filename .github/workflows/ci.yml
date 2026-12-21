@@ -50,9 +50,9 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    name: Angular build
+    name: Angular and Playwright
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     defaults:
       run:
@@ -74,3 +74,13 @@ jobs:
 
       - name: Build staff console
         run: npm run build
+
+      - name: Test assessments and CSV imports
+        run: |
+          npm run test:csv
+          npm test
+
+      - name: Exercise phone and tablet workflows
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e

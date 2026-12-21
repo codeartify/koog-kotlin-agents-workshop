@@ -5,10 +5,6 @@ import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
-import org.springframework.boot.DefaultApplicationArguments
-import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.datasource.DriverManagerDataSource
 import java.time.LocalDate
 
 class TransformationTest {
@@ -19,7 +15,7 @@ class TransformationTest {
     ), listOf(Guide("gait","Walking","Observe stride","Internal")))
     private val intake = Intake(34,"private surgery","vegetarian","6 hours","beginner",
         "Improve fitness","private note","both",2,2400,"quarter","none",false,listOf("hip"),
-        Reading(LocalDate.now(),80.0,gait="private gait",strength=listOf(Strength("leg",80.0))),true)
+        Reading(LocalDate.of(2025, 1, 15),80.0,gait="private gait",strength=listOf(Strength("leg",80.0))),true)
     private val plan = template(catalog,intake)
 
     @Test fun `walking observations can be deferred without making up a finding`() {
@@ -118,25 +114,5 @@ class TransformationTest {
             assertFalse(text.contains("private"))
             assertEquals(2,it.numberOfPages)
         }
-    }
-
-    @Test
-    @EnabledIfEnvironmentVariable(named="PLAN_TEST_DATABASE",matches=".+")
-    fun `review history is scoped by customer and preserves earlier measurements in postgres`() {
-        val db=JdbcTemplate(DriverManagerDataSource(System.getenv("PLAN_TEST_DATABASE")))
-        db.execute("create table if not exists customers(id varchar(255) primary key)")
-        val id=java.util.UUID.randomUUID().toString()
-        db.update("insert into customers(id) values (?)",id)
-        val store=ReviewStore(db,jacksonObjectMapper().findAndRegisterModules())
-        store.run(DefaultApplicationArguments())
-        val c=store.catalog()
-        c.validate(intake,template(c,intake))
-        val measured = intake.reading.copy(flexibility = listOf(FlexibilityTest("Shoulder left", "75°")))
-        val original=Review(intake.copy(reading = measured),plan,true)
-        store.append(id,original)
-        store.append(id,original.copy(intake=intake.copy(reading=intake.reading.copy(weight=78.0))))
-        assertEquals(listOf(78.0,80.0),store.history(id).map { it.review.intake.reading.weight })
-        assertEquals(measured.flexibility, store.history(id).last().review.intake.reading.flexibility)
-        assertTrue(store.history("unknown").isEmpty())
     }
 }

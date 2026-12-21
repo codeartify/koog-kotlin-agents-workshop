@@ -1,0 +1,33 @@
+name: fitnesslab-e2e
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: plans
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d plans"]
+      interval: 2s
+      retries: 30
+  fitness-management-system:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+      args:
+        MODULE: fitness_management_system
+        ARTIFACT_ID: fitness-management-system
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/plans
+      SPRING_KAFKA_LISTENER_AUTO_STARTUP: "false"
+      AI_KOOG_GOOGLE_ENABLED: "false"
+      APP_SEED_SAMPLES: "false"
+    ports: ["127.0.0.1:18081:8081"]
+  staff:
+    build: ./staff_console
+    depends_on: [fitness-management-system]
+    ports: ["127.0.0.1:14200:80"]

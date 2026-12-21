@@ -21,4 +21,17 @@ Run `docker compose up --build` and open [the staff console](http://localhost:42
 
 ## Tests
 
-Run `./mvnw -pl fitness_management_system -am -Ddocker.compose.skip=true -Dtest=TransformationTest,MembershipProposalValidatorTest -Dsurefire.failIfNoSpecifiedTests=false test`. For the optional PostgreSQL test set PLAN_TEST_DATABASE to a JDBC URL for a **disposable empty database** with credentials. The test creates tables and sample records. In staff_console, run `npm ci`, `node --test tests/*.mjs` with Node 24 and `npm run build`.
+With Java 25 and Docker running, execute `./mvnw -B -ntp -Ddocker.compose.skip=true clean verify` from the repository root. The Spring HTTP tests use a temporary PostgreSQL 16 instance through Testcontainers. Without Docker, set `PLAN_TEST_DATABASE` to a JDBC URL with credentials for an **empty, disposable PostgreSQL database**. Schema and test data remain there after the run.
+
+From `staff_console` with Node 24, run the following commands.
+
+```sh
+npm ci
+npm run test:csv
+npm test
+npm run build
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+The last command builds an isolated Compose stack on localhost ports 14200 and 18081 and removes it on exit. For repeated browser runs, start it once with `docker compose -f ../compose.e2e.yml up --build -d`, run `npm run e2e` after the catalogue is available and finish with `docker compose -f ../compose.e2e.yml down -v`. Each scenario registers a unique member. The tests use the local planner and supply a fixed machine suggestion in the trainer decision scenario. No provider key or customer files are needed.
