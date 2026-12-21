@@ -1,21 +1,38 @@
-html {
-  color-scheme: light;
-  background: #f4f6f2;
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/700.css';
+
+:root {
+  color-scheme: dark;
+  --lime: #b8e600;
+  --ink: #050505;
+  --paper: #f3f3f1;
+  --panel: #161616;
+  --inset: #0b0b0b;
+  --line: #393939;
+  --muted: #bdbdb9;
+  --selected: #252d0b;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: Roboto, Arial, sans-serif;
 }
 body {
   margin: 0;
-  background: radial-gradient(circle at 92% 10%, #eaf5df 0, transparent 32%), #f4f6f2;
-  color: #18251e;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
 }
 button,
-textarea {
-  font-family: inherit;
+textarea,
+input,
+select {
+  font: inherit;
+  accent-color: var(--lime);
+}
+:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+::placeholder {
+  color: #999;
+}
+::selection {
+  background: var(--lime);
+  color: black;
 }

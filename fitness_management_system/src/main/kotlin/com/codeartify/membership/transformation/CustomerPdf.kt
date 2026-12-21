@@ -4,13 +4,20 @@ import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
 import org.apache.pdfbox.pdmodel.common.PDRectangle
-import org.apache.pdfbox.pdmodel.font.PDType1Font
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts
+import org.apache.pdfbox.pdmodel.font.PDType0Font
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+import java.awt.Color
 import java.io.ByteArrayOutputStream
 
 private class Pages(val doc: PDDocument) {
-    private val regular = PDType1Font(Standard14Fonts.FontName.HELVETICA)
-    private val bold = PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD)
+    private fun asset(name: String) = requireNotNull(javaClass.getResourceAsStream("/brand/$name"))
+    private fun roboto(weight: Int) = asset("roboto-$weight.ttf").use { PDType0Font.load(doc, it) }
+    private val regular = roboto(400)
+    private val bold = roboto(700)
+    private val lime = Color(0xB8E600)
+    private val logo = asset("fitnesslab.png").use {
+        PDImageXObject.createFromByteArray(doc, it.readBytes(), "FitnessLab")
+    }
     private var y = 0f
     private lateinit var out: PDPageContentStream
 
@@ -19,11 +26,18 @@ private class Pages(val doc: PDDocument) {
         val page = PDPage(PDRectangle.A4)
         doc.addPage(page)
         out = PDPageContentStream(doc, page)
-        out.setNonStrokingColor(java.awt.Color(21, 61, 45))
-        out.addRect(0f, 774f, 596f, 68f)
+        out.setNonStrokingColor(Color.BLACK)
+        out.addRect(0f, 774f, page.mediaBox.width, 68f)
         out.fill()
-        y = 800f
-        line("FITNESSLAB     /     TRANSFORMATION                                           ${doc.numberOfPages}", 13f, true)
+        out.drawImage(logo, 46f, 798f, 153f, 20f)
+        out.setNonStrokingColor(lime)
+        out.addRect(0f, 771f, page.mediaBox.width, 3f)
+        out.fill()
+        out.beginText()
+        out.setFont(bold, 10f)
+        out.newLineAtOffset(397f, 804f)
+        out.showText("TRANSFORMATION PLAN    /    ${doc.numberOfPages}")
+        out.endText()
         y = 739f
     }
 
@@ -31,7 +45,7 @@ private class Pages(val doc: PDDocument) {
         if (heading) y -= 7
         val font = if (heading) bold else regular
         val clean = text.replace(Regex("\\s+"), " ").map {
-            if (it.code in 32..126 || it.code in 161..255) it else '-'
+            if (it.code in 32..126 || runCatching { font.encode(it.toString()) }.isSuccess) it else '-'
         }.joinToString("")
         var rest = clean.trim()
         while (rest.isNotEmpty()) {
@@ -39,10 +53,13 @@ private class Pages(val doc: PDDocument) {
             var count = minOf(rest.length, 125)
             while (font.getStringWidth(rest.take(count)) * size > 490000) count--
             if (count < rest.length) rest.take(count).lastIndexOf(' ').takeIf { it > 0 }?.let { count = it }
+            if (heading && size >= 15f) {
+                out.setNonStrokingColor(lime)
+                out.addRect(39f, y - 1, 4f, size)
+                out.fill()
+            }
             out.beginText()
-            if (y > 774) out.setNonStrokingColor(java.awt.Color(206, 248, 112))
-            else if (heading) out.setNonStrokingColor(java.awt.Color(23, 85, 60))
-            else out.setNonStrokingColor(java.awt.Color(40, 53, 48))
+            out.setNonStrokingColor(if (heading) Color.BLACK else Color(0x303030))
             out.setFont(font, size)
             out.newLineAtOffset(50f, y)
             out.showText(rest.take(count))

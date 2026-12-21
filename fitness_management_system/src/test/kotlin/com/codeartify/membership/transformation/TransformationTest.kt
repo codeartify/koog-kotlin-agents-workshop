@@ -71,9 +71,12 @@ class TransformationTest {
     }
 
     @Test fun `customer PDF omits private intake and sales data`() {
-        val pdf = customerPdf("Demo",Review(intake,plan.copy(rationale="private offer"),true),catalog)
+        val pdf = customerPdf("Demo Müller",Review(intake,plan.copy(rationale="private offer"),true),catalog)
         Loader.loadPDF(pdf).use {
             val text = PDFTextStripper().getText(it)
+            assertTrue(text.contains("Demo Müller"))
+            val fonts = it.getPage(0).resources
+            assertTrue(fonts.fontNames.map { key -> fonts.getFont(key) }.any { font -> font.isEmbedded && "Roboto" in font.name })
             assertTrue(text.contains("Leg press") && text.contains("128 g protein"))
             assertFalse(text.contains("private"))
             assertEquals(2,it.numberOfPages)
