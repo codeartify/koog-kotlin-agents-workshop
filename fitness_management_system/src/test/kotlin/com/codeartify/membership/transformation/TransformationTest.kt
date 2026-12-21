@@ -18,6 +18,21 @@ class TransformationTest {
         Reading(LocalDate.of(2025, 1, 15),80.0,gait="private gait",strength=listOf(Strength("leg",80.0))),true)
     private val plan = template(catalog,intake)
 
+    @Test fun `personal details and measurements cannot change what the planner receives`() {
+        val different = intake.copy(
+            age = 55, goals = "Contact me", history = "Sensitive history", diet = "New diet",
+            recovery = "Sleep", experience = "First time", notes = "private@example.org", maintenance = 3000,
+            reading = Reading(LocalDate.of(2024, 1, 10), 65.0, waist = 74.0, fat = 15.2, muscle = 23.0,
+                visceral = 1.2, gait = "Private notes", strength = emptyList(),
+                flexibility = listOf(FlexibilityTest("Private area", "Private observation")))
+        )
+        val original = Disclosure.prepare(catalog, intake, emptySet())
+        assertEquals(original, Disclosure.prepare(catalog, different, emptySet()))
+        assertThrows(PlanValidation::class.java) {
+            Disclosure.prepare(catalog, intake.copy(selected = listOf("private@example.org")), emptySet())
+        }
+    }
+
     @Test fun `walking observations can be deferred without making up a finding`() {
         val pending = intake.copy(reading = intake.reading.copy(gait = ""))
         catalog.validate(pending, template(catalog, pending))
@@ -49,7 +64,7 @@ class TransformationTest {
         assertEquals(12,plan.phases.last().throughWeek)
         assertEquals(128,plan.macros.protein)
         assertTrue(plan.macros.calories in 2278..2282)
-        val tools = PlanningTools(catalog,intake,jacksonObjectMapper())
+        val tools = PlanningTools(Disclosure.prepare(catalog, intake, emptySet()), jacksonObjectMapper())
         assertFalse(tools.offers().contains("year"))
         assertTrue(tools.handbook("gait").contains("stride"))
         assertEquals("[]",tools.handbook("unknown"))

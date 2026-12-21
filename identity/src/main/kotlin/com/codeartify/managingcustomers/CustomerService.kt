@@ -83,7 +83,7 @@ class CustomerService(
             )
         )
 
-        log.info("Publishing event: {}", envelope)
+        log.info("Publishing customer event")
 
         customerPublisher.publish(customer.id, envelope)
     }

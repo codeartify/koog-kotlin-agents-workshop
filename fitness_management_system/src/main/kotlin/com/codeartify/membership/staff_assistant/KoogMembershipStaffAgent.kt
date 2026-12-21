@@ -12,12 +12,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 @Service
 class KoogMembershipStaffAgent(
+    @org.springframework.beans.factory.annotation.Value("\${app.membership.cloud-approved:false}") private val approved: Boolean,
     @Qualifier("googleExecutor")
     private val googleExecutor: ObjectProvider<PromptExecutor>,
     private val readService: MembershipStaffReadService,
     private val objectMapper: ObjectMapper
 ) {
     suspend fun run(message: String): AgentRun {
+        if (!approved) throw AgentNotConfiguredException()
         val executor = googleExecutor.getIfAvailable() ?: throw AgentNotConfiguredException()
         val trace = CopyOnWriteArrayList<ToolCallTrace>()
         val toolSet = MembershipStaffTools(readService, objectMapper, trace)

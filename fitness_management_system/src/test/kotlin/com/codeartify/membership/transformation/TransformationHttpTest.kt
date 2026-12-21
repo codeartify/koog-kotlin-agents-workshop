@@ -12,6 +12,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Primary
 import java.time.LocalDate
 import java.util.UUID
 
@@ -20,10 +23,95 @@ import java.util.UUID
     properties = [
         "app.seed.enabled=false",
         "spring.kafka.listener.auto-startup=false",
-        "ai.koog.google.enabled=false"
+        "ai.koog.google.enabled=false",
+        "app.planning.cloud-approved=true"
     ]
 )
-class TransformationHttpTest(@Autowired private val http: TestRestTemplate) {
+class TransformationHttpTest(
+    @Autowired private val http: TestRestTemplate,
+    @Autowired private val db: org.springframework.jdbc.core.JdbcTemplate
+) {
+    @TestConfiguration
+    class TestCloud {
+        @Bean
+        @Primary
+        fun planner() = object : CloudPlanner {
+            override fun available() = true
+            override suspend fun propose(data: Disclosure): Pair<AgentProposal, List<String>> {
+                val exercises = data.brief.selected.map { Exercise(it, 1, 5, "A") }
+                val proposal = Plan(
+                    listOf(Phase(12, "Practise", exercises)), listOf(12),
+                    "Meals", "Sleep", "Walk", "Track", Macros(0, 0, 0), listOf("assessment"), "Standalone"
+                )
+                return AgentProposal(proposal, emptyList()) to emptyList()
+            }
+        }
+    }
+
+    @Test
+    fun `preview shares only the coaching brief and approved reference data`() {
+        val member = registerMember()
+        val intake = assessment().copy(notes = "private@example.org", history = "Private surgery")
+        val request = RequestDraft(intake, topics = setOf(CoachingTopic.MOBILITY))
+
+        val response = http.postForEntity("$member/preview", request, JsonNode::class.java)
+
+        assertThat(response.headers.cacheControl).contains("no-store")
+        val disclosure = response.body!!.path("disclosure")
+        assertThat(disclosure.path("brief").path("topics").first().asText()).isEqualTo("MOBILITY")
+        assertThat(disclosure.toString()).doesNotContain("private@example.org", "Private surgery", "Left shoulder",
+            "2025-01-15", "2400", member.substringAfterLast('/'))
+        assertThat(history(member)).isEmpty()
+    }
+
+    @Test
+    fun `permission is explicit and bound to one customer and one previewed plan request`() {
+        val member = registerMember()
+        val other = registerMember()
+        val request = RequestDraft(assessment(), useAgent = true)
+        val preview = http.postForObject("$member/preview", request, Preview::class.java)!!
+        val permission = Permission(preview.token, true)
+        val agreed = request.copy(permission = permission)
+
+        fun reject(target: String, draft: RequestDraft) {
+            val response = http.postForEntity("$target/draft", draft, JsonNode::class.java)
+            assertThat(response.statusCode.value()).isEqualTo(422)
+        }
+        reject(member, request)
+        reject(member, request.copy(permission = permission.copy(customerAgreed = false)))
+        reject(other, agreed)
+        reject(member, agreed.copy(topics = setOf(CoachingTopic.BEGINNER)))
+        reject(member, agreed.copy(intake = assessment().copy(days = 3)))
+
+        val draft = http.postForObject("$member/draft", agreed, Draft::class.java)!!
+        assertThat(draft.plan.macros.calories).isEqualTo(2400)
+        reject(member, agreed)
+    }
+
+    @Test
+    fun `expired permission cannot generate a plan`() {
+        val member = registerMember()
+        val request = RequestDraft(assessment(), useAgent = true)
+        val token = http.postForObject("$member/preview", request, Preview::class.java)!!.token
+        db.update("update transformation_ai_permission set expires_at = now() - interval '1 second' where token = ?", token)
+
+        val expired = request.copy(permission = Permission(token, true))
+        val response = http.postForEntity("$member/draft", expired, JsonNode::class.java)
+
+        assertThat(response.statusCode.value()).isEqualTo(422)
+    }
+
+    @Test
+    fun `a custom topic cannot carry personal text to the model or the error response`() {
+        val member = registerMember()
+        val request = mapOf("intake" to assessment(), "topics" to listOf("private@example.org"))
+
+        val response = http.postForEntity("$member/preview", request, String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body.orEmpty()).doesNotContain("private@example.org")
+    }
+
     companion object {
         @JvmStatic
         @DynamicPropertySource

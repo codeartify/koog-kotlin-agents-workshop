@@ -18,7 +18,10 @@ import java.time.Period
 data class Member(val id: String, val name: String, val age: Int)
 data class Review(val intake: Intake, val plan: Plan, val confirmed: Boolean)
 data class Entry(val id: Long, val review: Review)
-data class RequestDraft(val intake: Intake, val useAgent: Boolean = false)
+data class RequestDraft(
+    val intake: Intake, val useAgent: Boolean = false,
+    val topics: Set<CoachingTopic> = emptySet(), val permission: Permission? = null
+)
 
 @Repository
 class ReviewStore(private val db: JdbcTemplate, private val json: ObjectMapper) : ApplicationRunner {
@@ -50,7 +53,8 @@ class ReviewStore(private val db: JdbcTemplate, private val json: ObjectMapper) 
 @RequestMapping("/api/transformations")
 class TransformationController(
     private val customers: CustomerCacheRepository, private val store: ReviewStore,
-    private val agent: PlanningAgent
+    private val agent: CloudPlanner, private val permissions: PlanningPermissions,
+    @org.springframework.beans.factory.annotation.Value("\${app.planning.cloud-approved:false}") private val cloudApproved: Boolean
 ) {
     @GetMapping("/catalog")
     fun catalog() = store.catalog()
@@ -67,15 +71,31 @@ class TransformationController(
         ResponseStatusException(HttpStatus.NOT_FOUND)
     }.also { if (Period.between(it.dateOfBirth, LocalDate.now()).years !in 18..100) throw PlanValidation(listOf("Select a customer aged 18 to 100.")) }
 
+    @PostMapping("/{id}/preview")
+    fun preview(@PathVariable id: String, @RequestBody request: RequestDraft): Preview {
+        member(id)
+        val disclosure = Disclosure.prepare(store.catalog(), request.intake, request.topics)
+        return permissions.preview(id, disclosure, cloudApproved && agent.available())
+    }
+
     @PostMapping("/{id}/draft")
     suspend fun draft(@PathVariable id: String, @RequestBody request: RequestDraft): Draft {
         member(id)
         val c = store.catalog()
         val i = request.intake
-        c.checkIntake(i)
-        if (!request.useAgent) return Draft(template(c,i).also { c.validate(i, it, draft = true) }, listOf("Local template"))
-        val previous = store.history(id).firstOrNull { it.review.intake.reading.date < i.reading.date }
-        return agent.draft(c, i, previous?.review?.intake?.reading)
+        if (!request.useAgent) {
+            c.checkIntake(i)
+            return Draft(template(c,i).also { c.validate(i, it, draft = true) }, listOf("Local template"))
+        }
+        val data = Disclosure.prepare(c, i, request.topics)
+        if (!cloudApproved || !agent.available()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
+        permissions.attest(id, data, request.permission)
+        val (proposal, trace) = agent.propose(data)
+        return try {
+            verifiedDraft(c, i, proposal, trace)
+        } catch (_: IllegalArgumentException) {
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unverified proposal")
+        }
     }
 
     @PostMapping("/{id}/reviews")
@@ -97,6 +117,9 @@ class TransformationController(
             .header("Cache-Control", "no-store").header("Content-Type", "application/pdf")
             .body(customerPdf(name, saved, c))
     }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException::class)
+    fun malformed() = ResponseEntity.badRequest().build<Void>()
 
     @ExceptionHandler(PlanValidation::class)
     fun invalid(error: PlanValidation) = ResponseEntity.unprocessableEntity()

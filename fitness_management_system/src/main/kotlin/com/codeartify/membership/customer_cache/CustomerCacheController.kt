@@ -29,7 +29,7 @@ class CustomerCacheController(
             )
         )
 
-        log.info("Customer ${request.id} has been backfilled with id ${request.id}")
+        log.info("Customer cache updated")
 
         return ResponseEntity.ok(request.id)
     }

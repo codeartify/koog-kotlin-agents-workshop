@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
+import { JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -43,6 +44,25 @@ interface Plan {
   rationale: string;
   macros: { protein: number; carbs: number; fat: number; calories?: number };
 }
+interface Preview {
+  token: string;
+  notice: string;
+  available: boolean;
+  disclosure: {
+    brief: {
+      goal: string;
+      daysPerWeek: number;
+      selected: string[];
+      commitment: string;
+      support: string;
+      running: boolean;
+      topics: string[];
+    };
+    equipment: Item[];
+    offers: Item[];
+    guides: Guide[];
+  };
+}
 interface Entry {
   id: number;
   review: { intake: ReturnType<typeof fresh>; plan: Plan };
@@ -81,7 +101,7 @@ function fresh() {
 
 @Component({
   selector: 'app-transformation',
-  imports: [FormsModule],
+  imports: [FormsModule, JsonPipe],
   templateUrl: './transformation.html',
   styleUrl: './transformation.css',
 })
@@ -150,7 +170,54 @@ export class Transformation {
     this.changed();
   }
   confirmed = false;
-  cloud = false;
+  preview: Preview | null = null;
+  customerAgreed = false;
+  topics: string[] = [];
+  coachingTopics = [
+    ['BEGINNER', 'Beginner'],
+    ['EXPERIENCED', 'Experienced'],
+    ['MOBILITY', 'Mobility'],
+    ['WALKING_TECHNIQUE', 'Walking technique'],
+    ['MEAL_ROUTINE', 'Regular meals'],
+    ['SLEEP_ROUTINE', 'Sleep routine'],
+  ];
+
+  describeChoices(ids: string[]) {
+    return (
+      ids
+        .map(
+          (id) =>
+            this.coachingTopics.find((t) => t[0] === id)?.[1] ??
+            this.items.find((item) => item.id === id)?.label ??
+            id,
+        )
+        .join(', ') || 'None'
+    );
+  }
+  goals: Record<string, string> = {
+    maintain: 'Maintain',
+    gain: 'Gain muscle',
+    fat: 'Lose fat',
+    both: 'Lose fat and gain muscle',
+  };
+
+  closePreview() {
+    this.preview = null;
+    this.customerAgreed = false;
+  }
+
+  reviewSharing() {
+    if (!this.validFields()) return;
+    this.run(async () => {
+      this.preview = await firstValueFrom(
+        this.http.post<Preview>(this.url + '/preview', {
+          intake: this.i,
+          topics: this.topics,
+        }),
+      );
+      this.host.nativeElement.scrollIntoView({ block: 'start' });
+    });
+  }
   version = 0;
   fields = [
     ['goals', 'Training goals'],
@@ -280,7 +347,8 @@ export class Transformation {
     this.i = fresh();
     this.i.age = this.members.find((m) => m.id === this.member)?.age ?? null;
     this.visits = [];
-    this.cloud = false;
+    this.closePreview();
+    this.topics = [];
     this.plan = null;
     this.suggestions = [];
     this.changed();
@@ -337,13 +405,20 @@ export class Transformation {
     const next = this.egym.find((m) => !this.i.reading.strength.some((s) => s.machine === m.id));
     if (next) this.i.reading.strength.push({ machine: next.id, kg: null });
   }
-  draft() {
+  draft(useAgent = false) {
+    if (useAgent && (!this.preview?.available || !this.customerAgreed)) return;
     if (!this.validFields()) return;
+    const permission = useAgent
+      ? { token: this.preview!.token, customerAgreed: this.customerAgreed }
+      : null;
+    this.closePreview();
     this.run(async () => {
       const result = await firstValueFrom(
         this.http.post<{ plan: Plan; suggestions: Suggestion[] }>(this.url + '/draft', {
           intake: this.i,
-          useAgent: this.cloud,
+          useAgent,
+          topics: useAgent ? this.topics : [],
+          permission,
         }),
       );
       this.plan = result.plan;

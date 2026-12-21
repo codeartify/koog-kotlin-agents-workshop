@@ -41,14 +41,12 @@ This project is the property of Codeartify GmbH and may only be used under the t
 - Docker and Docker Compose
 - Maven 3.9+ or the included Maven wrappers
 
-To enable the agent, create a free Gemini API key and configure it locally:
+Cloud calls are disabled by default. Local drafting needs no key. Use fictional data in this development stack. The published Compose ports listen on the local machine only.
 
-```bash
-cp .env.example .env
-# Add GOOGLE_API_KEY to .env
-```
+For an approved development environment, copy `.env.example` to `.env`, configure `GOOGLE_API_KEY` and set `AI_KOOG_GOOGLE_ENABLED=true`. Each assistant needs separate approval.
 
-Without a key, the complete stack still starts and the agent endpoint returns `503 Service Unavailable`.
+- `APP_PLANNING_CLOUD_APPROVED=true` enables transformation planning after the [privacy preview and permission check](TRANSFORMATIONS.md#cloud-privacy-boundary).
+- `APP_MEMBERSHIP_CLOUD_APPROVED=true` enables the separate membership assistant, which can send free text and member data to Google. Leave it disabled when testing only transformation plans.
 
 Use the root Maven wrapper for the multi-module build:
 

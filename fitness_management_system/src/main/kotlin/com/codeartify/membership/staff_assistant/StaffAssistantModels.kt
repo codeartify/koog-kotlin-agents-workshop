@@ -59,5 +59,5 @@ data class AgentRun(
 )
 
 class AgentNotConfiguredException : RuntimeException(
-    "No LLM provider is configured. Set GOOGLE_API_KEY and enable the Google Koog provider."
+    "Membership AI is disabled or unavailable. Check the membership approval and Google provider settings."
 )

@@ -113,3 +113,39 @@ test('a proposed removal needs an explanation and a trainer decision', async ({ 
   await expect(machine).toHaveValue('hip');
   await expect(page.getByLabel(/I checked the equipment/)).toBeVisible();
 });
+
+test('a trainer can inspect sharing and choose a local draft with cloud access disabled', async ({
+  page,
+}) => {
+  await assessment(page);
+  await section(page, 'Review');
+  await page.getByLabel(/I checked suitability/).check();
+  await page.getByRole('checkbox', { name: 'Mobility' }).check();
+  await page.getByRole('button', { name: /Preview AI sharing/ }).tap();
+  await expect(page.getByText(/Cloud planning is disabled/)).toBeVisible();
+  await page.getByText(/Exact coaching brief/).tap();
+  await expect(page.getByText(/"MOBILITY"/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Send to Google/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /Create local draft/ }).tap();
+  await expect(page.getByRole('heading', { name: 'Build strength' })).toBeVisible();
+});
+
+test('consent is optional and resets when the trainer leaves the preview', async ({ page }) => {
+  await page.route('**/preview', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), available: true } });
+  });
+  await assessment(page);
+  await section(page, 'Review');
+  await page.getByLabel(/I checked suitability/).check();
+  const preview = page.getByRole('button', { name: /Preview AI sharing/ });
+  await preview.tap();
+  const send = page.getByRole('button', { name: /Send to Google/ });
+  await expect(send).toBeDisabled();
+  await page.getByLabel(/I showed this preview/).check();
+  await expect(send).toBeEnabled();
+  await page.getByRole('button', { name: /Back without sending/ }).tap();
+  await section(page, 'Review');
+  await preview.tap();
+  await expect(send).toBeDisabled();
+});

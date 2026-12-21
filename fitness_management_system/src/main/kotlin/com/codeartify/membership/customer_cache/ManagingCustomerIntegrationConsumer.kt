@@ -28,7 +28,7 @@ class ManagingCustomerIntegrationConsumer(
     }
 
     private fun handleCustomerRegistered(event: CustomerRegisteredIntegrationEventV1) {
-        log.info("Received customer register event {}", event)
+        log.info("Received customer registration")
         customerCacheRepository.save(CustomerEntity(event.customerId, event.name, event.email, event.dateOfBirth))
     }
 }

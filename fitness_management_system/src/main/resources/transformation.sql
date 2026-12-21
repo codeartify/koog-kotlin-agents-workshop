@@ -51,3 +51,14 @@ update transformation_guide
 set title = 'Movement and reviews · trainer protocol', source = 'Internal coaching protocol'
 where id = 'gait' and title = 'Movement and reviews · workshop protocol'
 and source = 'Internal coaching protocol · illustrative';
+
+-- One row per preview. A conditional update records a single trainer attestation.
+create table if not exists transformation_ai_permission (
+    token uuid primary key,
+    customer_id text not null references customers(id) on delete cascade,
+    disclosure_hash bytea not null,
+    notice_version text not null,
+    expires_at timestamptz not null default now() + interval '10 minutes',
+    attested_at timestamptz
+);
+create index if not exists pending_ai_expiry on transformation_ai_permission(expires_at) where attested_at is null;

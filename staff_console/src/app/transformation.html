@@ -64,7 +64,78 @@
           }
         </details>
       }
-      @if (!plan) {
+      @if (preview; as sharing) {
+        <section class="privacy">
+          <small>PRIVACY REVIEW　/　GOOGLE GEMINI</small>
+          <h2>Review before sharing</h2>
+          <p>
+            No data has been sent to Google for this preview. The customer can choose a local plan
+            instead.
+          </p>
+          <h3>Customer information for this draft</h3>
+          @let brief = sharing.disclosure.brief;
+          <dl>
+            <dt>Goal</dt>
+            <dd>{{ goals[brief.goal] }} · {{ brief.daysPerWeek }} days per week</dd>
+            <dt>Machines</dt>
+            <dd>{{ describeChoices(brief.selected) }}</dd>
+            <dt>Coaching topics</dt>
+            <dd>{{ describeChoices(brief.topics) }}</dd>
+            <dt>Commitment</dt>
+            <dd>{{ describeChoices([brief.commitment]) }}</dd>
+            <dt>Extra reviews</dt>
+            <dd>{{ brief.support === 'none' ? 'None' : describeChoices([brief.support]) }}</dd>
+            <dt>Running school interest</dt>
+            <dd>{{ brief.running ? 'Yes' : 'No' }}</dd>
+          </dl>
+          <details>
+            <summary>Exact coaching brief sent to Google</summary>
+            <pre>{{ brief | json }}</pre>
+          </details>
+          <p>
+            Only these choices go into the coaching brief. A combination of choices could still
+            identify someone.
+          </p>
+          <details>
+            <summary>Equipment, eligible offers and coaching guides</summary>
+            <p>
+              During planning, the AI can request items from these lists. Check the content before
+              sending.
+            </p>
+            <pre>{{ sharing.disclosure.equipment | json }}</pre>
+            <pre>{{ sharing.disclosure.offers | json }}</pre>
+            <pre>{{ sharing.disclosure.guides | json }}</pre>
+          </details>
+          <h3>Kept at the gym</h3>
+          <p>
+            Identity, age, dates, medical history, measurements, walking observations, notes,
+            previous reviews and exact nutrition targets stay out of the AI request. Apply these
+            locally when reviewing the draft.
+          </p>
+          <h3>Customer decision</h3>
+          <p>
+            Google Gemini will process the brief to suggest a training plan. It may process data
+            abroad and temporarily log requests. One plan can involve several AI calls. Once sent,
+            the gym cannot recall the data.
+          </p>
+          @if (sharing.available) {
+            <label class="chip"
+              ><input type="checkbox" [(ngModel)]="customerAgreed" /> I showed this preview to the
+              customer and they explicitly agreed to share it with Google for this draft.</label
+            >
+            <p>
+              The gym records this confirmation. The preview expires in 10 minutes and works once.
+            </p>
+            <button class="primary" [disabled]="!customerAgreed" (click)="draft(true)">
+              Send to Google & generate
+            </button>
+          } @else {
+            <p>Cloud planning is disabled. You can still create a local draft.</p>
+          }
+          <button (click)="draft()">Create local draft</button>
+          <button (click)="closePreview()">Back without sending</button>
+        </section>
+      } @else if (!plan) {
         <nav aria-label="Assessment sections">
           @for (jump of [intake, bodyScan, hub, strength, selection, preferences]; track $index) {
             <button [attr.aria-controls]="jump.id" (click)="goTo(jump)">
@@ -320,17 +391,26 @@
               ><input type="checkbox" [(ngModel)]="i.screened" />I checked suitability for exercise
               and nutrition coaching, including any clearance needed.</label
             >
-            <label class="chip"
-              ><input type="checkbox" [(ngModel)]="cloud" />Use AI planning · I have permission to
-              send these health details, notes and the previous reading to Google.</label
-            >
-            <p>
-              Keep names and contact details out of notes. A local draft keeps the assessment on
-              this system.
-            </p>
             <button class="primary" [disabled]="!i.screened" (click)="draft()">
-              {{ cloud ? 'Generate with AI' : 'Create local draft' }} →
+              Create local draft →
             </button>
+            <h3>Optional AI planning</h3>
+            <p>
+              Free text and measurements stay local. Select any coaching topics the customer wants
+              to share.
+            </p>
+            <div class="stations">
+              @for (topic of coachingTopics; track topic[0]) {
+                <label class="chip"
+                  ><input
+                    type="checkbox"
+                    [checked]="topics.includes(topic[0])"
+                    (change)="toggle(topics, topic[0])"
+                  />{{ topic[1] }}</label
+                >
+              }
+            </div>
+            <button [disabled]="!i.screened" (click)="reviewSharing()">Preview AI sharing →</button>
           </div>
         </details>
       } @else {

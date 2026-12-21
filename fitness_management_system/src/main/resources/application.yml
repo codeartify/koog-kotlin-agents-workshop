@@ -30,6 +30,10 @@ spring:
     listener:
       ack-mode: record
 app:
+  membership:
+    cloud-approved: ${APP_MEMBERSHIP_CLOUD_APPROVED:false}
+  planning:
+    cloud-approved: ${APP_PLANNING_CLOUD_APPROVED:false}
   kafka:
     topics:
       managing-customer: managing-customer.integration-events.v1
