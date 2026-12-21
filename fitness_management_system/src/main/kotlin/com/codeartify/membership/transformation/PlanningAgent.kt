@@ -1,5 +1,6 @@
 package com.codeartify.membership.transformation
 
+import com.codeartify.membership.Language
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.core.tools.annotations.LLMDescription
@@ -134,7 +135,9 @@ class PlanningAgent(
                 energy sleep) before answering. Use only returned IDs. Never diagnose, prescribe rehab,
                 expose medical history or private notes, quote prices, name products or machines in prose.
                 Leave all supplement and product advice to the local trainer review.
-                Respond in English. Use only the coaching brief. Never infer injuries, test results,
+                ${data.brief.language.instruction} This includes every phase focus, recommendation, rationale and machine suggestion reason.
+                Write full sentences. Keep JSON keys, machine IDs, offer IDs, A/B and tool identifiers unchanged.
+                Use only the coaching brief. Never infer injuries, test results,
                 personal history, precise nutritional targets or measurements. Flag individual suitability
                 for trainer review. Goal codes fat, gain, both and maintain describe body composition goals.
                 Respect trial (4 weeks), quarter (12 weeks), year or assessment (up to 52 weeks).
@@ -163,6 +166,11 @@ class PlanningAgent(
                 raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```"),
                 AgentProposal::class.java
             )
+            val plan = proposal.plan
+            data.brief.language.verifyResponse(
+                listOf(plan.nutrition, plan.sleep, plan.movement, plan.tracking, plan.rationale) +
+                    plan.phases.map { it.focus } + proposal.suggestions.map { it.reason }
+            )
             return proposal to lookup.trace.toList()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -174,10 +182,14 @@ class PlanningAgent(
     }
 }
 
-fun template(c: Catalog, i: Intake): Plan {
+fun template(c: Catalog, i: Intake, language: Language = Language.ENGLISH): Plan {
     val stations = i.selected
     val weeks = when (i.commitment) { "trial" -> 4; "quarter" -> 12; else -> 52 }
-    val focus = listOf(
+    val focus = if (language == Language.GERMAN) listOf(
+        "Prüfe die Bewegungen mit deinem Trainer. Übe die Technik in einem angenehmen Bewegungsumfang, bevor du die Belastung erhöhst.",
+        "Trainiere regelmässig. Wenn du alle Wiederholungen kontrolliert ausführst, besprich die kleinste mögliche Gewichtssteigerung.",
+        "Festige deine Kraft. Vergleiche deine Ergebnisse mit dem Ausgangswert und passe den Trainingsumfang deiner Erholung an."
+    ) else listOf(
         "Review movement with your coach. Practise comfortable mobility and controlled technique before adding load.",
         "Build consistency. When all repetitions feel controlled, discuss the smallest resistance increase.",
         "Consolidate strength. Compare with baseline and adjust volume to recovery before progressing."
@@ -189,6 +201,14 @@ fun template(c: Catalog, i: Intake): Plan {
         })
     }
     val offers = c.eligible(i).filter { it !in c.ids("RUN") || it == "group" }
+    if (language == Language.GERMAN) return Plan(phases, phases.map { it.throughWeek },
+        "Verteile das Protein auf mehrere Mahlzeiten. Besprich nach einigen Wochen mit deinem Trainer, wie sich dein Energielevel und dein Taillenumfang verändert haben.",
+        "Halte regelmässige Schlafzeiten ein. Nimm dir vor dem Schlafengehen fünf Minuten Zeit, um ruhig zu atmen.",
+        if (i.running) "Übe den Gehrhythmus mit deinem Trainer. Wechsle danach zwischen lockerem Gehen und kurzen Laufabschnitten, wenn du dich wohlfühlst."
+        else "Gehe in einem angenehmen Tempo. Lass Haltung, Rhythmus und Symmetrie beobachten. Wiederhole die Übung mit einer gezielten Korrektur.",
+        "Miss Gewicht und Taillenumfang ein- bis zweimal pro Woche. Nutze im Studio nur die Gewichtsfunktion der Waage, ohne BIA.",
+        targets(i), offers, "Die Empfehlung berücksichtigt den Abo-Wunsch und die gewünschte Betreuung. " +
+            if (i.running) "Prüfe, ob die günstigere Gruppenvariante passt." else "Es wurde keine Laufschule gewünscht.")
     return Plan(phases, phases.map { it.throughWeek },
         "Spread protein across meals. Review energy and waist trends with your coach after several weeks.",
         "Keep a regular sleep schedule. Try five quiet minutes of relaxed breathing before bed.",

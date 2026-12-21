@@ -1,27 +1,38 @@
 <header class="topbar">
-  <a class="brand" href="/" aria-label="FitnessLab staff home">
+  <a class="brand" href="/" [attr.aria-label]="'fitnesslabStaffHome' | translate">
     <img src="fitnesslab.svg" alt="FitnessLab" width="627" height="82" />
   </a>
+  <select
+    class="language"
+    [attr.aria-label]="'language' | translate"
+    [value]="locale.currentLang()"
+    [disabled]="pending() || trainer.busy()"
+    (change)="setLanguage($any($event.target).value, trainer)"
+  >
+    <option value="de-CH">Deutsch (CH)</option>
+    <option value="en">English</option>
+  </select>
   <button class="switch" (click)="planning.set(!planning())">
-    {{ planning() ? 'Membership assistant' : 'Transformation plans →' }}
+    {{
+      planning() ? ('membershipAssistant' | translate) : ('transformationPlansLabel' | translate)
+    }}
   </button>
 </header>
 
-<app-transformation [style.display]="planning() ? 'block' : 'none'" />
+<app-transformation #trainer [style.display]="planning() ? 'block' : 'none'" />
 @if (!planning()) {
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">FitnessLab · Member services</p>
-        <h1>Membership case assistant</h1>
+        <p class="eyebrow">{{ 'fitnesslabMemberServices' | translate }}</p>
+        <h1>{{ 'membershipCaseAssistant' | translate }}</h1>
         <p>
-          Investigate a member’s story, inspect the evidence, and prepare a safe proposal for staff
-          review.
+          {{ 'investigateAMemberSStoryInspect' | translate }}
         </p>
       </div>
       <div class="boundary">
-        <strong>Read-only by design</strong>
-        <span>The agent can propose an action. It cannot change a membership.</span>
+        <strong>{{ 'readOnlyByDesign' | translate }}</strong>
+        <span>{{ 'theAgentCanProposeAnAction' | translate }}</span>
       </div>
     </section>
 
@@ -29,23 +40,24 @@
       <section class="conversation panel">
         <div class="panel-title">
           <div>
-            <p class="eyebrow">Conversation</p>
-            <h2>Ask about a membership</h2>
+            <p class="eyebrow">{{ 'conversation' | translate }}</p>
+            <h2>{{ 'askAboutAMembership' | translate }}</h2>
           </div>
-          <span class="koog-badge">Staff only</span>
+          <span class="koog-badge">{{ 'staffOnly' | translate }}</span>
         </div>
 
         @if (messages().length === 0) {
           <div class="empty-state">
             <div class="spark">✦</div>
-            <h3>Start with a real operations question</h3>
+            <h3>{{ 'startWithARealOperationsQuestion' | translate }}</h3>
             <p>
-              The agent will use read-only tools to search customers, memberships, plans, invoices,
-              and event history.
+              {{ 'theAgentWillUseReadOnly' | translate }}
             </p>
             <div class="examples">
               @for (example of examples; track example) {
-                <button type="button" (click)="useExample(example)">{{ example }}</button>
+                <button type="button" (click)="useExample(locale.instant(example))">
+                  {{ example | translate }}
+                </button>
               }
             </div>
           </div>
@@ -53,14 +65,16 @@
           <div class="messages" aria-live="polite">
             @for (message of messages(); track $index) {
               <article class="message" [class.staff]="message.author === 'staff'">
-                <span>{{ message.author === 'staff' ? 'You' : 'Assistant' }}</span>
+                <span>{{
+                  message.author === 'staff' ? ('you' | translate) : ('assistant' | translate)
+                }}</span>
                 <p>{{ message.text }}</p>
               </article>
             }
             @if (pending()) {
               <article class="message thinking">
-                <span>Assistant</span>
-                <p>Investigating the case…</p>
+                <span>{{ 'assistant' | translate }}</span>
+                <p>{{ 'investigatingTheCase' | translate }}</p>
               </article>
             }
           </div>
@@ -71,19 +85,19 @@
         }
 
         <form class="composer" (submit)="$event.preventDefault(); send()">
-          <label for="prompt">Message</label>
+          <label for="prompt">{{ 'message' | translate }}</label>
           <textarea
             id="prompt"
             rows="3"
-            placeholder="Ask what happened and what staff can safely propose…"
+            [attr.placeholder]="'askWhatHappenedAndWhatStaff' | translate"
             [value]="prompt()"
             (input)="prompt.set($any($event.target).value)"
             (keydown.control.enter)="send()"
           ></textarea>
           <div>
-            <span>Ctrl + Enter to send</span>
+            <span>{{ 'ctrlEnterToSend' | translate }}</span>
             <button type="submit" [disabled]="pending() || !prompt().trim()">
-              {{ pending() ? 'Investigating…' : 'Send message' }}
+              {{ pending() ? ('investigating' | translate) : ('sendMessage' | translate) }}
             </button>
           </div>
         </form>
@@ -92,53 +106,56 @@
       <aside class="case panel">
         <div class="panel-title">
           <div>
-            <p class="eyebrow">Structured result</p>
-            <h2>Case assessment</h2>
+            <p class="eyebrow">{{ 'structuredResult' | translate }}</p>
+            <h2>{{ 'caseAssessment' | translate }}</h2>
           </div>
         </div>
 
         @if (result(); as response) {
           <div class="case-id">
-            <span>Membership</span>
-            <strong>{{ response.assessment.membershipId || 'Not identified' }}</strong>
+            <span>{{ 'membership' | translate }}</span>
+            <strong>{{ response.assessment.membershipId || ('notIdentified' | translate) }}</strong>
             @if (response.assessment.currentStatus) {
               <em [class]="'state ' + response.assessment.currentStatus.toLowerCase()">
-                {{ response.assessment.currentStatus }}
+                {{ response.assessment.currentStatus.toLowerCase() | translate }}
               </em>
             }
           </div>
 
           <section class="case-section">
-            <h3>Possible actions</h3>
+            <h3>{{ 'possibleActions' | translate }}</h3>
             <div class="action-list">
               @for (action of response.assessment.possibleActions; track action) {
-                <span>{{ action }}</span>
+                <span>{{ action.toLowerCase() | translate }}</span>
               } @empty {
-                <p>No action is currently available.</p>
+                <p>{{ 'noActionIsCurrentlyAvailable' | translate }}</p>
               }
             </div>
           </section>
 
           <section class="proposal">
-            <span>Agent proposal</span>
-            <strong>{{ response.assessment.proposedAction || 'No action proposed' }}</strong>
-            <small>Human confirmation required · execution disabled</small>
+            <span>{{ 'agentProposal' | translate }}</span>
+            <strong>{{
+              (response.assessment.proposedAction?.toLowerCase() | translate) ||
+                ('noActionProposed' | translate)
+            }}</strong>
+            <small>{{ 'humanConfirmationRequiredExecutionDisabled' | translate }}</small>
           </section>
 
           <section class="case-section">
-            <h3>Evidence</h3>
+            <h3>{{ 'evidence' | translate }}</h3>
             <ul>
               @for (evidence of response.assessment.relevantEvidence; track evidence) {
                 <li>{{ evidence }}</li>
               } @empty {
-                <li>No event evidence cited.</li>
+                <li>{{ 'noEventEvidenceCited' | translate }}</li>
               }
             </ul>
           </section>
 
           @if (response.assessment.warnings.length) {
             <section class="warnings">
-              <h3>Guardrail warnings</h3>
+              <h3>{{ 'guardrailWarnings' | translate }}</h3>
               @for (warning of response.assessment.warnings; track warning) {
                 <p>{{ warning }}</p>
               }
@@ -146,24 +163,27 @@
           }
 
           <details>
-            <summary>Agent run trace · {{ response.trace.length }} tool calls</summary>
+            <summary>
+              {{ 'agentRunTrace' | translate }} {{ response.trace.length }}
+              {{ 'toolCalls' | translate }}
+            </summary>
             @for (entry of response.trace; track $index) {
               <div class="trace">
                 <code>{{ entry.tool }}</code
                 ><span>{{ entry.result }}</span>
               </div>
             } @empty {
-              <p class="muted">No tool calls were recorded.</p>
+              <p class="muted">{{ 'noToolCallsWereRecorded' | translate }}</p>
             }
           </details>
         } @else {
           <div class="case-placeholder">
             <span>01</span>
-            <p>Ask a question</p>
+            <p>{{ 'askAQuestion' | translate }}</p>
             <span>02</span>
-            <p>Review the evidence</p>
+            <p>{{ 'reviewTheEvidence' | translate }}</p>
             <span>03</span>
-            <p>Decide on next steps</p>
+            <p>{{ 'decideOnNextSteps' | translate }}</p>
           </div>
         }
       </aside>

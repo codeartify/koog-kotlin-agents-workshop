@@ -1,6 +1,9 @@
 package com.codeartify.membership.transformation
 
 import com.fasterxml.jackson.databind.JsonNode
+import com.codeartify.membership.Language
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
 import org.assertj.core.api.Assertions.assertThat
@@ -147,6 +150,37 @@ class TransformationHttpTest(
         val response = http.postForEntity("$member/reviews", review, JsonNode::class.java)
         assertThat(response.statusCode.value()).isEqualTo(422)
         assertThat(history(member)).isEmpty()
+    }
+
+    @Test
+    fun `a saved Swiss German plan keeps its language when exported from an English session`() {
+        val member = registerMember()
+        val intake = assessment().copy(goals = "Kraft aufbauen")
+        val request = HttpEntity(RequestDraft(intake), HttpHeaders().apply { set("Accept-Language", "de-CH") })
+        val draft = http.postForObject("$member/draft", request, Draft::class.java)!!
+        assertThat(draft.plan.nutrition).contains("Mahlzeiten")
+        val review = Review(intake, draft.plan, true, language = Language.GERMAN)
+        val id = http.postForObject("$member/reviews", review, Long::class.javaObjectType)
+        assertThat(history(member).single().review.language).isEqualTo(Language.GERMAN)
+
+        val bytes = http.exchange("$member/reviews/$id/pdf", org.springframework.http.HttpMethod.GET,
+            HttpEntity<Void>(HttpHeaders().apply { set("Accept-Language", "en") }), ByteArray::class.java).body!!
+        Loader.loadPDF(bytes).use {
+            assertThat(PDFTextStripper().getText(it)).contains("Bewegungstraining", "Kohlenhydrate", "Kraft aufbauen")
+                .doesNotContain("Movement practice", "ß")
+        }
+    }
+
+    @Test
+    fun `a language change requires a new disclosure before cloud generation`() {
+        val member = registerMember()
+        val request = RequestDraft(assessment(), useAgent = true)
+        val german = HttpEntity(request, HttpHeaders().apply { set("Accept-Language", "de-CH") })
+        val preview = http.postForObject("$member/preview", german, Preview::class.java)!!
+        assertThat(preview.disclosure.brief.language).isEqualTo(Language.GERMAN)
+        val english = HttpEntity(request.copy(permission = Permission(preview.token, true)),
+            HttpHeaders().apply { set("Accept-Language", "en") })
+        assertThat(http.postForEntity("$member/draft", english, JsonNode::class.java).statusCode.value()).isEqualTo(422)
     }
 
     companion object {

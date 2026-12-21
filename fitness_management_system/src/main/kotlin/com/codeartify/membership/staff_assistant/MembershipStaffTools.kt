@@ -1,5 +1,6 @@
 package com.codeartify.membership.staff_assistant
 
+import com.codeartify.membership.Language
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
@@ -9,7 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper
 class MembershipStaffTools(
     private val readService: MembershipStaffReadService,
     private val objectMapper: ObjectMapper,
-    private val trace: MutableList<ToolCallTrace>
+    private val trace: MutableList<ToolCallTrace>,
+    private val language: Language = Language.ENGLISH
 ) : ToolSet {
 
     @Tool
@@ -69,9 +71,9 @@ class MembershipStaffTools(
     private fun result(tool: String, value: Any?): String {
         val json = objectMapper.writeValueAsString(value)
         val summary = when (value) {
-            null -> "No result"
-            is Collection<*> -> "Returned ${value.size} item(s)"
-            else -> "Returned result"
+            null -> language.text("No result", "Kein Ergebnis")
+            is Collection<*> -> language.text("Returned ${value.size} item(s)", "Anzahl Einträge: ${value.size}")
+            else -> language.text("Returned result", "Ergebnis erhalten")
         }
         trace += ToolCallTrace(tool, summary)
         return json

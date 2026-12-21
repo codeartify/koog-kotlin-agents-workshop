@@ -14,6 +14,8 @@ test.beforeEach(async ({ request, page }) => {
   const created = await request.post(api + '/customer-cache', { data: customer });
   await expect(created).toBeOK();
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Transformationspläne' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Sprache' }).selectOption('en');
   await page.getByRole('combobox', { name: /Customer/ }).selectOption(id);
   await expect(page.getByLabel('Training goals')).toBeEnabled();
 });
@@ -175,4 +177,30 @@ test('supplements require an opt-in and a fresh review when protein intake chang
   await expect(share).toHaveCount(0);
   await check.tap();
   await expect(page.getByText(/No matching supplement/)).toBeVisible();
+});
+
+test('language choice survives a reload and applies to the draft and supplements', async ({
+  page,
+}) => {
+  const member = await page.getByLabel(/Customer · adults/).inputValue();
+  await page.reload();
+  await expect(page.getByLabel('Language')).toHaveValue('en');
+  await page.getByLabel(/Customer · adults/).selectOption(member);
+  await assessment(page);
+  await page.getByLabel('Language').selectOption('de-CH');
+  await section(page, 'Geräte');
+  await expect(page.getByLabel('fle-xx Hüfte')).toBeChecked();
+  await section(page, 'Prüfen');
+  await page.getByLabel(/Ich habe die Eignung/).check();
+  await page.getByRole('button', { name: /Lokalen Entwurf erstellen/ }).tap();
+  await expect(page.getByLabel('Steigerung').first()).toHaveValue(/Bewegungen/);
+  await page.getByText(/Optionale Nahrungsergänzung/).tap();
+  await page.getByLabel(/wünscht eine Beratung/).check();
+  await page.getByLabel(/Das Ziel umfasst/).check();
+  await page.getByLabel(/Ich habe Produktetiketten/).check();
+  await page.getByRole('button', { name: 'Prozis-Optionen prüfen' }).tap();
+  await expect(page.getByText(/Kreatinmonohydrat kann/)).toBeVisible();
+  await page.getByLabel('Sprache').selectOption('en');
+  await expect(page.getByText(/Plan language/)).toBeVisible();
+  await expect(page.getByLabel('Progression').first()).toHaveValue(/Bewegungen/);
 });

@@ -1,5 +1,6 @@
 package com.codeartify.membership.staff_assistant
 
+import com.codeartify.membership.Language
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.prompt.executor.clients.google.GoogleModels
@@ -18,15 +19,15 @@ class KoogMembershipStaffAgent(
     private val readService: MembershipStaffReadService,
     private val objectMapper: ObjectMapper
 ) {
-    suspend fun run(message: String): AgentRun {
+    suspend fun run(message: String, language: Language): AgentRun {
         if (!approved) throw AgentNotConfiguredException()
         val executor = googleExecutor.getIfAvailable() ?: throw AgentNotConfiguredException()
         val trace = CopyOnWriteArrayList<ToolCallTrace>()
-        val toolSet = MembershipStaffTools(readService, objectMapper, trace)
+        val toolSet = MembershipStaffTools(readService, objectMapper, trace, language)
 
         val agent = AIAgent(
             promptExecutor = executor,
-            systemPrompt = SYSTEM_PROMPT,
+            systemPrompt = SYSTEM_PROMPT + "\n" + language.instruction + " Use full sentences in summary. Keep identifiers and action codes unchanged.",
             llmModel = GEMINI_3_5_FLASH_LITE,
             temperature = 0.2,
             toolRegistry = ToolRegistry {
@@ -35,7 +36,9 @@ class KoogMembershipStaffAgent(
         )
 
         val rawResult = agent.run(message)
-        return AgentRun(parseDraft(rawResult), trace.toList())
+        val draft = parseDraft(rawResult)
+        language.verifyResponse(listOf(draft.summary))
+        return AgentRun(draft, trace.toList())
     }
 
     private fun parseDraft(rawResult: String): AgentAssessmentDraft {

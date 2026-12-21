@@ -1,5 +1,6 @@
 package com.codeartify.membership.transformation
 
+import com.codeartify.membership.Language
 import com.codeartify.membership.customer_cache.CustomerCacheRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.boot.ApplicationArguments
@@ -18,7 +19,9 @@ import java.time.Period
 data class Member(val id: String, val name: String, val age: Int)
 data class Review(
     val intake: Intake, val plan: Plan, val confirmed: Boolean,
-    val supplements: SupplementReview = SupplementReview()
+    val supplements: SupplementReview = SupplementReview(),
+    // Snapshots written before localisation were English.
+    val language: Language = Language.ENGLISH
 )
 data class Entry(val id: Long, val review: Review)
 data class RequestDraft(
@@ -60,7 +63,7 @@ class TransformationController(
     @org.springframework.beans.factory.annotation.Value("\${app.planning.cloud-approved:false}") private val cloudApproved: Boolean
 ) {
     @GetMapping("/catalog")
-    fun catalog() = store.catalog()
+    fun catalog(@RequestHeader("Accept-Language", required = false) language: String?) = store.catalog().localized(Language.from(language))
 
     @GetMapping("/members")
     fun members() = customers.findAllByOrderByNameAsc().map {
@@ -75,22 +78,22 @@ class TransformationController(
     }.also { if (Period.between(it.dateOfBirth, LocalDate.now()).years !in 18..100) throw PlanValidation(listOf("Select a customer aged 18 to 100.")) }
 
     @PostMapping("/{id}/preview")
-    fun preview(@PathVariable id: String, @RequestBody request: RequestDraft): Preview {
+    fun preview(@RequestHeader("Accept-Language", required = false) language: String?, @PathVariable id: String, @RequestBody request: RequestDraft): Preview {
         member(id)
-        val disclosure = Disclosure.prepare(store.catalog(), request.intake, request.topics)
+        val disclosure = Disclosure.prepare(catalog(language), request.intake, request.topics, Language.from(language))
         return permissions.preview(id, disclosure, cloudApproved && agent.available())
     }
 
     @PostMapping("/{id}/draft")
-    suspend fun draft(@PathVariable id: String, @RequestBody request: RequestDraft): Draft {
+    suspend fun draft(@RequestHeader("Accept-Language", required = false) language: String?, @PathVariable id: String, @RequestBody request: RequestDraft): Draft {
         member(id)
-        val c = store.catalog()
+        val c = catalog(language)
         val i = request.intake
         if (!request.useAgent) {
             c.checkIntake(i)
-            return Draft(template(c,i).also { c.validate(i, it, draft = true) }, listOf("Local template"))
+            return Draft(template(c, i, Language.from(language)).also { c.validate(i, it, draft = true) }, listOf("Local template"))
         }
-        val data = Disclosure.prepare(c, i, request.topics)
+        val data = Disclosure.prepare(c, i, request.topics, Language.from(language))
         if (!cloudApproved || !agent.available()) throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE)
         permissions.attest(id, data, request.permission)
         val (proposal, trace) = agent.propose(data)
@@ -102,9 +105,9 @@ class TransformationController(
     }
 
     @PostMapping("/supplements")
-    fun supplements(@RequestBody request: SupplementRequest): List<SupplementOption> {
+    fun supplements(@RequestHeader("Accept-Language", required = false) language: String?, @RequestBody request: SupplementRequest): List<SupplementOption> {
         if (request.proteinTarget !in 20..400) throw PlanValidation(listOf("Check the daily protein target."))
-        return request.review.suggestions(store.catalog(), request.proteinTarget)
+        return request.review.suggestions(store.catalog(), request.proteinTarget, Language.from(language))
     }
 
     @PostMapping("/{id}/reviews")
@@ -121,7 +124,7 @@ class TransformationController(
     fun pdf(@PathVariable id: String, @PathVariable version: Long): ResponseEntity<ByteArray> {
         val name = member(id).name
         val saved = history(id).find { it.id == version }?.review ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        val c = catalog()
+        val c = store.catalog().localized(saved.language)
         if (!saved.confirmed) throw PlanValidation(listOf("Confirm the trainer review before export."))
         c.validate(saved.intake, saved.plan)
         return ResponseEntity.ok().header("Content-Disposition", "attachment; filename=transformation-$version.pdf")
@@ -133,6 +136,6 @@ class TransformationController(
     fun malformed() = ResponseEntity.badRequest().build<Void>()
 
     @ExceptionHandler(PlanValidation::class)
-    fun invalid(error: PlanValidation) = ResponseEntity.unprocessableEntity()
-        .body(mapOf("issues" to error.issues))
+    fun invalid(error: PlanValidation, request: jakarta.servlet.http.HttpServletRequest) = ResponseEntity.unprocessableEntity()
+        .body(mapOf("issues" to error.issues.map { Language.from(request.getHeader("Accept-Language")).validationMessage(it) }))
 }

@@ -457,3 +457,23 @@ summary {
     display: none;
   }
 }
+.language {
+  margin-left: auto;
+  background: #171717;
+  color: white;
+  border: 1px solid #505050;
+  border-radius: 6px;
+  padding: 10px;
+  min-height: 44px;
+  font: inherit;
+}
+@media (max-width: 620px) {
+  .topbar {
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 8px;
+  }
+  .switch {
+    width: 100%;
+  }
+}

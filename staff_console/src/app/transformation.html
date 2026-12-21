@@ -1,13 +1,13 @@
 <main>
   <div class="intro">
     <div>
-      <small>TRAINER WORKSPACE</small>
-      <h1>Transformation plans</h1>
+      <small>{{ 'trainerWorkspace' | translate }}</small>
+      <h1>{{ 'transformationPlans' | translate }}</h1>
     </div>
     <label
-      >Customer · adults only
+      >{{ 'customerAdultsOnly' | translate }}
       <select [ngModel]="member" (ngModelChange)="choose($event)" [disabled]="busy()">
-        <option value="">Select a customer</option>
+        <option value="">{{ 'selectACustomer' | translate }}</option>
         @for (m of members; track m.id) {
           <option [value]="m.id">{{ m.name }} · {{ m.age }}</option>
         }
@@ -16,22 +16,22 @@
   </div>
   @if (!member) {
     <section>
-      <h2>Start with a conversation</h2>
+      <h2>{{ 'startWithAConversation' | translate }}</h2>
       <p>
         @if (!members.length && !busy()) {
-          No adult customers are available. Register a customer in member management first.
+          {{ 'noAdultCustomersAreAvailableRegister' | translate }}
         } @else {
-          Select an adult customer to open previous reviews or prepare a new assessment.
+          {{ 'selectAnAdultCustomerToOpen' | translate }}
         }
       </p>
       <div class="steps">
         @for (
-          step of ['Anamnesis', 'seca', 'Flexibility', 'Strength', 'Machines', 'Review'];
+          step of ['anamnesis', 'seca', 'flexibility', 'strength', 'machines', 'reviewLabel'];
           track step
         ) {
           <strong
             ><b>0{{ $index + 1 }}</b
-            >　{{ step }}</strong
+            >　{{ step | translate }}</strong
           >
         }
       </div>
@@ -41,125 +41,137 @@
       @if (history.length) {
         <details>
           <summary>
-            {{ history.length }} saved {{ history.length === 1 ? 'review' : 'reviews' }} ·
-            {{ history[0].review.intake.reading.date }} latest saved
+            {{ history.length }}
+            {{ (history.length === 1 ? 'savedReview' : 'savedReviews') | translate }} ·
+            {{ 'latestSaved' | translate }} ·
+            {{ displayDate(history[0].review.intake.reading.date) }}
           </summary>
           @for (entry of history; track entry.id) {
             @let r = entry.review.intake.reading;
             <div class="row">
-              <strong>#{{ entry.id }} · {{ r.date }}</strong>
+              <strong>#{{ entry.id }} · {{ displayDate(r.date) }}</strong>
               <span
-                >{{ r.weight }} kg · waist {{ r.waist ?? '–' }} cm · muscle {{ r.muscle ?? '–' }} kg
-                · fat {{ r.fat ?? '–' }} kg</span
+                >{{ r.weight }} {{ 'kgWaist' | translate }} {{ r.waist ?? '–' }}
+                {{ 'cmMuscle' | translate }} {{ r.muscle ?? '–' }} {{ 'kgFat' | translate }}
+                {{ r.fat ?? '–' }} {{ 'kg' | translate }}</span
               >
               @for (s of r.strength; track s.machine) {
-                <span>{{ machineLabel(s.machine) }} {{ s.kg }} kg</span>
+                <span>{{ machineLabel(s.machine) }} {{ s.kg }} {{ 'kg' | translate }}</span>
               }
               @for (test of r.flexibility; track $index) {
                 <span>{{ test.area }} · {{ test.result }}</span>
               }
-              <button (click)="open(entry)">Open</button
-              ><button (click)="open(entry, true)">New check-in</button>
+              <button (click)="open(entry)">{{ 'open' | translate }}</button
+              ><button (click)="open(entry, true)">{{ 'newCheckIn' | translate }}</button>
             </div>
           }
         </details>
       }
       @if (preview; as sharing) {
         <section class="privacy">
-          <small>PRIVACY REVIEW　/　GOOGLE GEMINI</small>
-          <h2>Review before sharing</h2>
+          <small>{{ 'privacyReviewGoogleGemini' | translate }}</small>
+          <h2>{{ 'reviewBeforeSharing' | translate }}</h2>
           <p>
-            No data has been sent to Google for this preview. The customer can choose a local plan
-            instead.
+            {{ 'noDataHasBeenSentTo' | translate }}
           </p>
-          <h3>Customer information for this draft</h3>
+          <h3>{{ 'customerInformationForThisDraft' | translate }}</h3>
           @let brief = sharing.disclosure.brief;
           <dl>
-            <dt>Goal</dt>
-            <dd>{{ goals[brief.goal] }} · {{ brief.daysPerWeek }} days per week</dd>
-            <dt>Machines</dt>
+            <dt>{{ 'goal' | translate }}</dt>
+            <dd>
+              {{ goals[brief.goal] | translate }} · {{ brief.daysPerWeek }}
+              {{ 'daysPerWeek' | translate }}
+            </dd>
+            <dt>{{ 'machines' | translate }}</dt>
             <dd>{{ describeChoices(brief.selected) }}</dd>
-            <dt>Coaching topics</dt>
+            <dt>{{ 'coachingTopics' | translate }}</dt>
             <dd>{{ describeChoices(brief.topics) }}</dd>
-            <dt>Commitment</dt>
+            <dt>{{ 'commitment' | translate }}</dt>
             <dd>{{ describeChoices([brief.commitment]) }}</dd>
-            <dt>Extra reviews</dt>
-            <dd>{{ brief.support === 'none' ? 'None' : describeChoices([brief.support]) }}</dd>
-            <dt>Running school interest</dt>
-            <dd>{{ brief.running ? 'Yes' : 'No' }}</dd>
+            <dt>{{ 'extraReviews' | translate }}</dt>
+            <dd>
+              {{
+                brief.support === 'none' ? ('none' | translate) : describeChoices([brief.support])
+              }}
+            </dd>
+            <dt>{{ 'runningSchoolInterest' | translate }}</dt>
+            <dd>{{ brief.running ? ('yes' | translate) : ('no' | translate) }}</dd>
           </dl>
           <details>
-            <summary>Exact coaching brief sent to Google</summary>
+            <summary>{{ 'exactCoachingBriefSentToGoogle' | translate }}</summary>
             <pre>{{ brief | json }}</pre>
           </details>
           <p>
-            Only these choices go into the coaching brief. A combination of choices could still
-            identify someone.
+            {{ 'onlyTheseChoicesGoIntoThe' | translate }}
           </p>
           <details>
-            <summary>Equipment, eligible offers and coaching guides</summary>
+            <summary>{{ 'equipmentEligibleOffersAndCoachingGuides' | translate }}</summary>
             <p>
-              During planning, the AI can request items from these lists. Check the content before
-              sending.
+              {{ 'duringPlanningTheAiCanRequest' | translate }}
             </p>
             <pre>{{ sharing.disclosure.equipment | json }}</pre>
             <pre>{{ sharing.disclosure.offers | json }}</pre>
             <pre>{{ sharing.disclosure.guides | json }}</pre>
           </details>
-          <h3>Kept at the gym</h3>
+          <h3>{{ 'keptAtTheGym' | translate }}</h3>
           <p>
-            Identity, age, dates, medical history, measurements, walking observations, notes,
-            previous reviews and exact nutrition targets stay out of the AI request. Apply these
-            locally when reviewing the draft.
+            {{ 'identityAgeDatesMedicalHistoryMeasurements' | translate }}
           </p>
-          <h3>Customer decision</h3>
+          <h3>{{ 'customerDecision' | translate }}</h3>
           <p>
-            Google Gemini will process the brief to suggest a training plan. It may process data
-            abroad and temporarily log requests. One plan can involve several AI calls. Once sent,
-            the gym cannot recall the data.
+            {{ 'googleGeminiWillProcessTheBrief' | translate }}
           </p>
           @if (sharing.available) {
             <label class="chip"
-              ><input type="checkbox" [(ngModel)]="customerAgreed" /> I showed this preview to the
-              customer and they explicitly agreed to share it with Google for this draft.</label
+              ><input type="checkbox" [(ngModel)]="customerAgreed" />
+              {{ 'iShowedThisPreviewToThe' | translate }}</label
             >
             <p>
-              The gym records this confirmation. The preview expires in 10 minutes and works once.
+              {{ 'theGymRecordsThisConfirmationThe' | translate }}
             </p>
             <button class="primary" [disabled]="!customerAgreed" (click)="draft(true)">
-              Send to Google & generate
+              {{ 'sendToGoogleGenerate' | translate }}
             </button>
           } @else {
-            <p>Cloud planning is disabled. You can still create a local draft.</p>
+            <p>{{ 'cloudPlanningIsDisabledYouCan' | translate }}</p>
           }
-          <button (click)="draft()">Create local draft</button>
-          <button (click)="closePreview()">Back without sending</button>
+          <button (click)="draft()">{{ 'createLocalDraft' | translate }}</button>
+          <button (click)="closePreview()">{{ 'backWithoutSending' | translate }}</button>
         </section>
       } @else if (!plan) {
-        <nav aria-label="Assessment sections">
+        <nav [attr.aria-label]="'assessmentSections' | translate">
           @for (jump of [intake, bodyScan, hub, strength, selection, preferences]; track $index) {
             <button [attr.aria-controls]="jump.id" (click)="goTo(jump)">
-              {{ ['Intake', 'seca', 'Flexibility', 'Strength', 'Machines', 'Review'][$index] }}
+              {{
+                ['intake', 'seca', 'flexibility', 'strength', 'machines', 'reviewLabel'][$index]
+                  | translate
+              }}
             </button>
           }
         </nav>
         <details class="panel" name="assessment" id="intake" #intake open>
           <summary>
-            <b>01</b><span>Customer anamnesis<em>Goals, health, habits & gait</em></span>
+            <b>01</b
+            ><span
+              >{{ 'customerAnamnesis' | translate
+              }}<em>{{ 'goalsHealthHabitsGait' | translate }}</em></span
+            >
           </summary>
           <div class="body">
-            <p>Complete all customer story fields except private trainer observations.</p>
+            <p>{{ 'completeAllCustomerStoryFieldsExcept' | translate }}</p>
             <div class="grid">
               @for (field of fields; track field[0]) {
                 <label
-                  >{{ field[1]
+                  >{{ field[1] | translate
                   }}<textarea
                     [required]="field[0] !== 'notes'"
                     [(ngModel)]="i[field[0]]"
                     maxlength="1500"
                     rows="3"
                     [placeholder]="
-                      field[0] === 'notes' ? 'Optional' : 'Include relevant details or state none'
+                      field[0] === 'notes'
+                        ? ('optional' | translate)
+                        : ('includeRelevantDetailsOrStateNone' | translate)
                     "
                   ></textarea>
                 </label>
@@ -167,81 +179,95 @@
             </div>
             <div class="grid numbers">
               <label
-                >Age<input type="number" required min="18" max="100" [(ngModel)]="i.age"
+                >{{ 'age' | translate
+                }}<input type="number" required min="18" max="100" [(ngModel)]="i.age"
               /></label>
               <label
-                >Days per week<input type="number" required min="1" max="6" [(ngModel)]="i.days"
+                >{{ 'daysPerWeekLabel' | translate
+                }}<input type="number" required min="1" max="6" [(ngModel)]="i.days"
               /></label>
               <label
-                >Goal<select [(ngModel)]="i.focus">
-                  <option value="maintain">Maintain</option>
-                  <option value="fat">Lose fat</option>
-                  <option value="gain">Gain muscle</option>
-                  <option value="both">Lose fat & gain muscle</option>
+                >{{ 'goal' | translate
+                }}<select [(ngModel)]="i.focus">
+                  <option value="maintain">{{ 'maintain' | translate }}</option>
+                  <option value="fat">{{ 'loseFat' | translate }}</option>
+                  <option value="gain">{{ 'gainMuscle' | translate }}</option>
+                  <option value="both">{{ 'loseFatGainMuscle' | translate }}</option>
                 </select></label
               >
               <label
-                >Maintenance kcal/day<input
+                >{{ 'maintenanceKcalDay' | translate
+                }}<input
                   type="number"
                   required
                   min="1200"
                   max="6000"
                   [(ngModel)]="i.maintenance"
-                  placeholder="Trainer estimate"
+                  [attr.placeholder]="'trainerEstimate' | translate"
               /></label>
             </div>
             <label
-              >Walking analysis · optional<textarea
+              >{{ 'walkingAnalysisOptional' | translate
+              }}<textarea
                 maxlength="1500"
                 rows="2"
                 [(ngModel)]="i.reading.gait"
-                placeholder="Pace, symmetry, discomfort, trainer observations"
+                [attr.placeholder]="'paceSymmetryDiscomfortTrainerObservations' | translate"
               ></textarea>
             </label>
-            <button class="next" (click)="goTo(bodyScan)">Next · seca →</button>
+            <button class="next" (click)="goTo(bodyScan)">{{ 'nextSeca' | translate }}</button>
           </div>
         </details>
         <details class="panel" name="assessment" id="bodyScan" #bodyScan>
           <summary>
             <b>02</b
             ><span
-              >seca measurements<em>{{
+              >{{ 'secaMeasurements' | translate
+              }}<em>{{
                 i.reading.weight
-                  ? i.reading.weight + ' kg · ' + i.reading.date
-                  : 'Import CSV or enter manually'
+                  ? i.reading.weight + ' kg · ' + displayDate(i.reading.date)
+                  : ('importCsvOrEnterManually' | translate)
               }}</em></span
             >
           </summary>
           <div class="body">
             <div class="row">
               <label
-                >seca TableView · CSV<input type="file" #file accept=".csv" (change)="upload(file)"
-              /></label>
+                >{{ 'secaTableviewCsv' | translate
+                }}<span class="file-picker"
+                  >{{ 'chooseCsv' | translate
+                  }}<input type="file" #file accept=".csv" (change)="upload(file)" /></span
+              ></label>
               @if (visits.length) {
                 <label
-                  >Choose one of {{ visits.length }} visits<select
-                    #visit
-                    (change)="importVisit(visit.value)"
-                  >
-                    <option value="">Select measurement</option>
+                  >{{ 'chooseOneOf' | translate }} {{ visits.length }} {{ 'visits' | translate
+                  }}<select #visit (change)="importVisit(visit.value)">
+                    <option value="">{{ 'selectMeasurement' | translate }}</option>
                     @for (v of visits; track $index) {
-                      <option [value]="$index">{{ v.label }} · {{ v.weight }} kg</option>
+                      <option [value]="$index">
+                        {{
+                          locale.currentLang() === 'de-CH'
+                            ? displayDate(v.date) + ' · ' + v.label.slice(-5)
+                            : v.label
+                        }}
+                        · {{ v.weight }} {{ 'kg' | translate }}
+                      </option>
                     }
                   </select></label
                 >
               }
               <label
-                >Measurement date<input type="date" required [(ngModel)]="i.reading.date"
+                >{{ 'measurementDate' | translate
+                }}<input type="date" required [(ngModel)]="i.reading.date"
               /></label>
             </div>
             <p>
-              Verify the customer and date. Weight is required. Importing replaces the body readings
-              and clears waist.
+              {{ 'verifyTheCustomerAndDateWeight' | translate }}
             </p>
             <div class="grid numbers">
               @for (field of readings; track field[0]) {
                 <label
-                  >{{ field[1]
+                  >{{ field[1] | translate
                   }}<input
                     type="number"
                     [required]="field[0] === 'weight'"
@@ -250,72 +276,87 @@
                 /></label>
               }
             </div>
-            <button class="next" (click)="goTo(hub)">Next · Flexibility →</button>
+            <button class="next" (click)="goTo(hub)">{{ 'nextFlexibility' | translate }}</button>
           </div>
         </details>
         <details class="panel" name="assessment" id="hub" #hub>
           <summary>
             <b>03</b
             ><span
-              >EGYM Hub flexibility<em
+              >{{ 'egymHubFlexibility' | translate
+              }}<em
                 >{{ i.reading.flexibility.length }}
-                {{ i.reading.flexibility.length === 1 ? 'test' : 'tests' }} · manual entry</em
+                {{
+                  i.reading.flexibility.length === 1 ? ('test' | translate) : ('tests' | translate)
+                }}
+                {{ 'manualEntry' | translate }}</em
               ></span
             >
           </summary>
           <div class="body">
             <p>
-              Enter each result as displayed on the Hub, including the side and unit. Skip this
-              section if untested.
+              {{ 'enterEachResultAsDisplayedOn' | translate }}
             </p>
             @for (test of i.reading.flexibility; track $index) {
               <div class="test-row">
                 <label
-                  >Test and side<input
+                  >{{ 'testAndSide' | translate
+                  }}<input
                     required
                     maxlength="80"
                     [(ngModel)]="test.area"
-                    placeholder="e.g. Left shoulder"
+                    [attr.placeholder]="'eGLeftShoulder' | translate"
                 /></label>
                 <label
-                  >Hub result<input
+                  >{{ 'hubResult' | translate
+                  }}<input
                     required
                     maxlength="160"
                     [(ngModel)]="test.result"
-                    placeholder="Value and unit"
+                    [attr.placeholder]="'valueAndUnit' | translate"
                 /></label>
-                <button (click)="i.reading.flexibility.splice($index, 1)">Remove</button>
+                <button (click)="i.reading.flexibility.splice($index, 1)">
+                  {{ 'remove' | translate }}
+                </button>
               </div>
             }
             <button
               [disabled]="i.reading.flexibility.length >= 24"
               (click)="i.reading.flexibility.push({ area: '', result: '' })"
             >
-              + Add flexibility test</button
-            ><button class="next" (click)="goTo(strength)">Next · Maximum strength →</button>
+              {{ 'addFlexibilityTest' | translate }}</button
+            ><button class="next" (click)="goTo(strength)">
+              {{ 'nextMaximumStrength' | translate }}
+            </button>
           </div>
         </details>
         <details class="panel" name="assessment" id="strength" #strength>
           <summary>
             <b>04</b
             ><span
-              >EGYM maximum strength<em
+              >{{ 'egymMaximumStrength' | translate
+              }}<em
                 >{{ i.reading.strength.length }}
-                {{ i.reading.strength.length === 1 ? 'reading' : 'readings' }}</em
+                {{
+                  i.reading.strength.length === 1
+                    ? ('reading' | translate)
+                    : ('readings' | translate)
+                }}</em
               ></span
             >
           </summary>
           <div class="body">
-            <p>Testing a machine here does not add it to the plan.</p>
+            <p>{{ 'testingAMachineHereDoesNot' | translate }}</p>
             @for (s of i.reading.strength; track $index) {
               <div class="test-row">
-                <select aria-label="Strength machine" [(ngModel)]="s.machine">
+                <select [attr.aria-label]="'strengthMachine' | translate" [(ngModel)]="s.machine">
                   @for (m of egym; track m.id) {
                     <option [value]="m.id">{{ m.label }}</option>
                   }
                 </select>
                 <label
-                  >Maximum kg<input
+                  >{{ 'maximumKg' | translate
+                  }}<input
                     type="number"
                     required
                     step="any"
@@ -323,24 +364,29 @@
                     max="1500"
                     [(ngModel)]="s.kg"
                 /></label>
-                <button (click)="i.reading.strength.splice($index, 1)">Remove</button>
+                <button (click)="i.reading.strength.splice($index, 1)">
+                  {{ 'remove' | translate }}
+                </button>
               </div>
             }
             <button (click)="addStrength()" [disabled]="i.reading.strength.length >= egym.length">
-              + Add machine
+              {{ 'addMachine' | translate }}
             </button>
-            <button class="next" (click)="goTo(selection)">Next · Machine selection →</button>
+            <button class="next" (click)="goTo(selection)">
+              {{ 'nextMachineSelection' | translate }}
+            </button>
           </div>
         </details>
         <details class="panel" name="assessment" id="selection" #selection>
           <summary>
             <b>05</b
             ><span
-              >Machine selection<em>{{ i.selected.length }} selected · fle-xx & EGYM</em></span
+              >{{ 'machineSelection' | translate
+              }}<em>{{ i.selected.length }} {{ 'selectedFleXxEgym' | translate }}</em></span
             >
           </summary>
           <div class="body">
-            <p>Choose the stations for your plan. AI suggestions require your approval.</p>
+            <p>{{ 'chooseTheStationsForYourPlan' | translate }}</p>
             @for (group of stationGroups; track group.kind) {
               <h3>{{ group.label }}</h3>
               <div class="stations">
@@ -357,47 +403,55 @@
                 }
               </div>
             }
-            <button class="next" (click)="goTo(preferences)">Next · Review →</button>
+            <button class="next" (click)="goTo(preferences)">{{ 'nextReview' | translate }}</button>
           </div>
         </details>
         <details class="panel" name="assessment" id="preferences" #preferences>
           <summary>
-            <b>06</b><span>Review & create plan<em>Commitment, support & consent</em></span>
+            <b>06</b
+            ><span
+              >{{ 'reviewCreatePlan' | translate
+              }}<em>{{ 'commitmentSupportConsent' | translate }}</em></span
+            >
           </summary>
           <div class="body">
             <div class="grid">
               <label
-                >Commitment<select [(ngModel)]="i.commitment">
-                  <option value="assessment">Assessment only</option>
-                  <option value="trial">4-week trial</option>
-                  <option value="quarter">Unsure · 3 months</option>
-                  <option value="year">Ready for 12 months</option>
+                >{{ 'commitment' | translate
+                }}<select [(ngModel)]="i.commitment">
+                  <option value="assessment">{{ 'assessmentOnly' | translate }}</option>
+                  <option value="trial">{{ '4WeekTrial' | translate }}</option>
+                  <option value="quarter">{{ 'unsure3Months' | translate }}</option>
+                  <option value="year">{{ 'readyFor12Months' | translate }}</option>
                 </select></label
               >
               <label
-                >Additional reviews<select [(ngModel)]="i.support">
-                  <option value="none">None</option>
-                  <option value="single">One</option>
-                  <option value="four">4 reviews</option>
-                  <option value="twelve">12 reviews</option>
+                >{{ 'additionalReviews' | translate
+                }}<select [(ngModel)]="i.support">
+                  <option value="none">{{ 'none' | translate }}</option>
+                  <option value="single">{{ 'one' | translate }}</option>
+                  <option value="four">{{ '4Reviews' | translate }}</option>
+                  <option value="twelve">{{ '12Reviews' | translate }}</option>
                 </select></label
               >
             </div>
             <label class="chip"
-              ><input type="checkbox" [(ngModel)]="i.running" />Interested in running school</label
+              ><input type="checkbox" [(ngModel)]="i.running" />{{
+                'interestedInRunningSchool' | translate
+              }}</label
             >
             <hr />
             <label class="chip"
-              ><input type="checkbox" [(ngModel)]="i.screened" />I checked suitability for exercise
-              and nutrition coaching, including any clearance needed.</label
+              ><input type="checkbox" [(ngModel)]="i.screened" />{{
+                'iCheckedSuitabilityForExerciseAnd' | translate
+              }}</label
             >
             <button class="primary" [disabled]="!i.screened" (click)="draft()">
-              Create local draft →
+              {{ 'createLocalDraftLabel' | translate }}
             </button>
-            <h3>Optional AI planning</h3>
+            <h3>{{ 'optionalAiPlanning' | translate }}</h3>
             <p>
-              Free text and measurements stay local. Select any coaching topics the customer wants
-              to share.
+              {{ 'freeTextAndMeasurementsStayLocal' | translate }}
             </p>
             <div class="stations">
               @for (topic of coachingTopics; track topic[0]) {
@@ -406,46 +460,65 @@
                     type="checkbox"
                     [checked]="topics.includes(topic[0])"
                     (change)="toggle(topics, topic[0])"
-                  />{{ topic[1] }}</label
+                  />{{ topic[1] | translate }}</label
                 >
               }
             </div>
-            <button [disabled]="!i.screened" (click)="reviewSharing()">Preview AI sharing →</button>
+            <button [disabled]="!i.screened" (click)="reviewSharing()">
+              {{ 'previewAiSharing' | translate }}
+            </button>
           </div>
         </details>
       } @else {
+        @if (planLanguage !== locale.currentLang()) {
+          <p class="advice">
+            {{ 'planLanguage' | translate }} ·
+            {{ planLanguage === 'en' ? 'English' : 'Deutsch (CH)' }}.
+            {{ 'regenerateFromTheIntakeForA' | translate }}
+          </p>
+        }
         <div (input)="changed()" (change)="changed()">
           <section>
             <div class="row">
               <small
-                >{{ version ? 'SAVED #' + version : 'DRAFT' }}　/　{{ i.reading.date }}　·　{{
-                  i.days
-                }}
-                DAYS PER WEEK</small
+                >{{ version ? ('savedLabel' | translate) + version : ('draft' | translate) }}　/　{{
+                  displayDate(i.reading.date)
+                }}　·　{{ i.days }} {{ 'daysPerWeekLabelLabel' | translate }}</small
               >
-              <button (click)="plan = null; changed()">Edit intake & regenerate</button>
+              <button (click)="plan = null; changed()">
+                {{ 'editIntakeRegenerate' | translate }}
+              </button>
             </div>
             <h2>{{ i.goals }}</h2>
             @if (suggestions.length) {
               <div class="advice">
-                <h3>Machine suggestions · {{ suggestions.length }}</h3>
+                <h3>{{ 'machineSuggestions' | translate }} {{ suggestions.length }}</h3>
                 <p>
-                  Only changes you apply affect the plan. Applying a change updates all phases.
-                  Review sets and reps before approval.
+                  {{ 'onlyChangesYouApplyAffectThe' | translate }}
                 </p>
                 @for (s of suggestions; track s.machine) {
                   <article>
                     <small>{{
-                      s.action === 'ADD' ? 'Suggested addition' : 'Suggested removal'
+                      s.action === 'ADD'
+                        ? ('suggestedAddition' | translate)
+                        : ('suggestedRemoval' | translate)
                     }}</small>
                     <h3>{{ machineLabel(s.machine) }}</h3>
                     <p>{{ s.reason }}</p>
                     <div class="row">
                       <button class="primary" (click)="decide(s, true)">
-                        {{ s.action === 'ADD' ? 'Add to all phases' : 'Remove from all phases' }}
+                        {{
+                          s.action === 'ADD'
+                            ? ('addToAllPhases' | translate)
+                            : ('removeFromAllPhases' | translate)
+                        }}
                       </button>
                       <button (click)="decide(s, false)">
-                        {{ s.action === 'ADD' ? 'Skip addition' : 'Keep machine' }}
+                        {{
+                          s.action === 'ADD'
+                            ? ('skipAddition' | translate)
+                            : ('keepMachine' | translate)
+                        }}
                       </button>
                     </div>
                   </article>
@@ -455,29 +528,32 @@
             <details class="panel" open>
               <summary>
                 <span
-                  >Training phases<em
-                    >{{ plan.phases.length }} phases · {{ plan.checkIns.length }} reviews</em
+                  >{{ 'trainingPhases' | translate
+                  }}<em
+                    >{{ plan.phases.length }} {{ 'phases' | translate }} {{ plan.checkIns.length }}
+                    {{ 'reviews' | translate }}</em
                   ></span
                 >
               </summary>
               <div class="body">
                 <p>
-                  Session A for full body, alternate A and B for a split. Each phase starts after
-                  the previous one.
+                  {{ 'sessionAForFullBodyAlternate' | translate }}
                 </p>
                 @for (phase of plan.phases; track $index; let n = $index) {
                   <details class="phase" [open]="n === 0">
                     <summary>
-                      Phase {{ n + 1 }} · through week {{ phase.throughWeek }} ·
-                      {{ phase.exercises.length }} exercises
+                      {{ 'phase' | translate }} {{ n + 1 }} {{ 'throughWeek' | translate }}
+                      {{ phase.throughWeek }} · {{ phase.exercises.length }}
+                      {{ 'exercises' | translate }}
                     </summary>
                     @if (!phase.exercises.length) {
-                      <p>Add at least one exercise before approval.</p>
+                      <p>{{ 'addAtLeastOneExerciseBefore' | translate }}</p>
                     }
                     <div class="row">
-                      <strong>Phase {{ n + 1 }}</strong
+                      <strong>{{ 'phase' | translate }} {{ n + 1 }}</strong
                       ><label
-                        >Through week<input
+                        >{{ 'throughWeekLabel' | translate
+                        }}<input
                           type="number"
                           required
                           min="1"
@@ -488,23 +564,26 @@
                         [disabled]="plan.phases.length === 1"
                         (click)="plan.phases.splice(n, 1); changed()"
                       >
-                        Remove phase
+                        {{ 'removePhase' | translate }}
                       </button>
                     </div>
                     <label
-                      >Progression<textarea rows="2" [(ngModel)]="phase.focus"></textarea>
+                      >{{ 'progression' | translate
+                      }}<textarea rows="2" [(ngModel)]="phase.focus"></textarea>
                     </label>
                     @for (ex of phase.exercises; track $index) {
                       <div class="exercise">
                         <label
-                          >Machine<select [(ngModel)]="ex.machine">
+                          >{{ 'machine' | translate
+                          }}<select [(ngModel)]="ex.machine">
                             @for (m of machines; track m.id) {
                               <option [value]="m.id">{{ m.label }}</option>
                             }
                           </select></label
                         >
                         <label
-                          >Session<select [(ngModel)]="ex.session">
+                          >{{ 'session' | translate
+                          }}<select [(ngModel)]="ex.session">
                             <option>A</option>
                             @if (i.days > 1) {
                               <option>B</option>
@@ -512,14 +591,16 @@
                           </select></label
                         >
                         <label
-                          >Sets<input type="number" required min="1" max="5" [(ngModel)]="ex.sets"
+                          >{{ 'sets' | translate
+                          }}<input type="number" required min="1" max="5" [(ngModel)]="ex.sets"
                         /></label>
                         <label
-                          >Reps<input type="number" required min="1" max="30" [(ngModel)]="ex.reps"
+                          >{{ 'reps' | translate
+                          }}<input type="number" required min="1" max="30" [(ngModel)]="ex.reps"
                         /></label>
                         <button
                           (click)="phase.exercises.splice($index, 1); changed()"
-                          aria-label="Remove exercise"
+                          [attr.aria-label]="'removeExercise' | translate"
                         >
                           ×
                         </button>
@@ -536,7 +617,7 @@
                         changed()
                       "
                     >
-                      + Exercise
+                      {{ 'exercise' | translate }}
                     </button>
                   </details>
                 }
@@ -545,22 +626,23 @@
                     plan.phases.push({ throughWeek: 52, focus: '', exercises: [] }); changed()
                   "
                 >
-                  + Phase
+                  {{ 'phaseLabel' | translate }}
                 </button>
-                <h3>Trainer reviews · repeat gait, seca, flexibility and strength testing</h3>
+                <h3>{{ 'trainerReviewsRepeatGaitSecaFlexibility' | translate }}</h3>
                 <div class="row">
                   @for (w of plan.checkIns; track $index) {
                     <label
-                      >Week<input type="number" required [(ngModel)]="plan.checkIns[$index]"
+                      >{{ 'week' | translate
+                      }}<input type="number" required [(ngModel)]="plan.checkIns[$index]"
                     /></label>
                     <button
                       (click)="plan.checkIns.splice($index, 1); changed()"
-                      aria-label="Remove check-in"
+                      [attr.aria-label]="'removeCheckIn' | translate"
                     >
                       ×
                     </button>
                   }
-                  <button (click)="addReview()">+ Review</button>
+                  <button (click)="addReview()">{{ 'review' | translate }}</button>
                 </div>
               </div>
             </details>
@@ -568,32 +650,39 @@
           <details class="panel">
             <summary>
               <span
-                >Nutrition & recovery<em>{{ totals }} kcal / day · movement & tracking</em></span
+                >{{ 'nutritionRecovery' | translate
+                }}<em>{{ totals }} {{ 'kcalDayMovementTracking' | translate }}</em></span
               >
             </summary>
             <div class="body">
               <div class="grid numbers">
                 <label
-                  >Protein · g<input
+                  >{{ 'proteinG' | translate
+                  }}<input
                     type="number"
                     required
                     [(ngModel)]="plan.macros.protein"
                     (ngModelChange)="clearProducts()"
                 /></label>
                 <label
-                  >Carbohydrate · g<input type="number" required [(ngModel)]="plan.macros.carbs"
+                  >{{ 'carbohydrateG' | translate
+                  }}<input type="number" required [(ngModel)]="plan.macros.carbs"
                 /></label>
-                <label>Fat · g<input type="number" required [(ngModel)]="plan.macros.fat" /></label>
+                <label
+                  >{{ 'fatG' | translate
+                  }}<input type="number" required [(ngModel)]="plan.macros.fat"
+                /></label>
               </div>
               <div class="grid">
                 @for (field of sections; track field[0]) {
                   <label
-                    >{{ field[1] }}<textarea rows="5" [(ngModel)]="plan[field[0]]"></textarea>
+                    >{{ field[1] | translate
+                    }}<textarea rows="5" [(ngModel)]="plan[field[0]]"></textarea>
                   </label>
                 }
               </div>
               <details>
-                <summary>Coaching references</summary>
+                <summary>{{ 'coachingReferences' | translate }}</summary>
                 @for (g of guides; track g.id) {
                   <h3>{{ g.title }}</h3>
                   <p>{{ g.instruction }}</p>
@@ -605,56 +694,63 @@
           <details class="panel">
             <summary>
               <span
-                >Optional supplements<em
-                  >Prozis · {{ supplements.selected.length }} selected ·
-                  {{ supplements.includeInPdf ? 'Include in PDF' : 'Trainer only' }}</em
+                >{{ 'optionalSupplements' | translate
+                }}<em
+                  >{{ 'prozis' | translate }} {{ supplements.selected.length }}
+                  {{ 'selected' | translate }}
+                  {{
+                    supplements.includeInPdf
+                      ? ('includeInPdf' | translate)
+                      : ('trainerOnlyLabel' | translate)
+                  }}</em
                 ></span
               >
             </summary>
             <div class="body">
               <p>
-                Start with food and training. These products are sold by the gym. No purchase is
-                required. Screening stays local.
+                {{ 'startWithFoodAndTrainingThese' | translate }}
               </p>
               <label class="chip"
                 ><input
                   type="checkbox"
                   [(ngModel)]="supplements.interested"
                   (ngModelChange)="!$event && resetScreening()"
-                />Customer wants to discuss supplements</label
+                />{{ 'customerWantsToDiscussSupplements' | translate }}</label
               >
               @if (supplements.interested) {
                 <div (input)="clearProducts()">
                   <label
-                    >Estimated protein from food · g/day
+                    >{{ 'estimatedProteinFromFoodGDay' | translate }}
                     <input
                       type="number"
                       min="0"
                       max="400"
                       step="1"
-                      placeholder="Unknown"
+                      [attr.placeholder]="'unknown' | translate"
                       [(ngModel)]="supplements.foodProtein"
                   /></label>
                   <p>
-                    Plan target · {{ plan.macros.protein }} g/day. Leave the estimate blank if
-                    unknown.
+                    {{ 'planTarget' | translate }} {{ plan.macros.protein }}
+                    {{ 'gDayLeaveTheEstimateBlank' | translate }}
                   </p>
                   <label class="chip"
-                    ><input type="checkbox" [(ngModel)]="supplements.dairySuitable" />Milk protein
-                    is suitable and dairy is tolerated</label
+                    ><input type="checkbox" [(ngModel)]="supplements.dairySuitable" />{{
+                      'milkProteinIsSuitableAndDairy' | translate
+                    }}</label
                   >
                   <label class="chip"
-                    ><input type="checkbox" [(ngModel)]="supplements.repeatedEfforts" />Goal
-                    includes repeated short, high-intensity strength efforts</label
+                    ><input type="checkbox" [(ngModel)]="supplements.repeatedEfforts" />{{
+                      'goalIncludesRepeatedShortHighIntensity' | translate
+                    }}</label
                   >
                   <label class="chip"
-                    ><input type="checkbox" [(ngModel)]="supplements.suitabilityChecked" />I checked
-                    product labels, allergies, existing supplements and suitability. Any health or
-                    medication concerns have been cleared by a healthcare professional.</label
+                    ><input type="checkbox" [(ngModel)]="supplements.suitabilityChecked" />{{
+                      'iCheckedProductLabelsAllergiesExisting' | translate
+                    }}</label
                   >
                 </div>
                 <button [disabled]="!supplements.suitabilityChecked" (click)="suggestProducts()">
-                  Check Prozis options
+                  {{ 'checkProzisOptions' | translate }}
                 </button>
                 @if (supplementOptions; as options) {
                   @for (option of options; track option.product.id) {
@@ -669,28 +765,29 @@
                       <p>{{ option.reason }}</p>
                       <small>{{
                         option.product.chf === null
-                          ? 'Confirm stock and price'
+                          ? ('confirmStockAndPrice' | translate)
                           : 'CHF ' + option.product.chf
                       }}</small>
                     </article>
                   } @empty {
-                    <p>No matching supplement. Continue with the food and training plan.</p>
+                    <p>{{ 'noMatchingSupplementContinueWithThe' | translate }}</p>
                   }
                 }
                 @if (supplements.selected.length) {
                   <label class="chip"
-                    ><input type="checkbox" [(ngModel)]="supplements.includeInPdf" />Include
-                    selected products and reasons in the customer PDF</label
+                    ><input type="checkbox" [(ngModel)]="supplements.includeInPdf" />{{
+                      'includeSelectedProductsAndReasonsIn' | translate
+                    }}</label
                   >
                 }
                 <p>
-                  Evidence · NIH Office of Dietary Supplements,
+                  {{ 'evidenceNihOfficeOfDietarySupplements' | translate }}
                   <a
                     href="https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/"
                     target="_blank"
                     rel="noreferrer"
-                    >Exercise and Athletic Performance</a
-                  >. Evidence concerns ingredients, not brand superiority.
+                    >{{ 'exerciseAndAthleticPerformance' | translate }}</a
+                  >{{ 'evidenceConcernsIngredientsNotBrandSuperiority' | translate }}
                 </p>
               }
             </div>
@@ -698,7 +795,11 @@
           <details class="panel">
             <summary>
               <span
-                >Suggested services<em>Trainer only · {{ plan.offers.length }} selected</em></span
+                >{{ 'suggestedServices' | translate
+                }}<em
+                  >{{ 'trainerOnly' | translate }} {{ plan.offers.length }}
+                  {{ 'selectedLabel' | translate }}</em
+                ></span
               >
             </summary>
             <div class="body">
@@ -709,38 +810,41 @@
                     [checked]="plan.offers.includes(o.id)"
                     (change)="toggle(plan.offers, o.id)"
                   />{{ o.label }} ·
-                  {{ o.chf === null ? 'Price on request' : 'CHF ' + o.chf }}</label
+                  {{ o.chf === null ? ('priceOnRequest' | translate) : 'CHF ' + o.chf }}</label
                 >
               }
               @if (plan.offers.includes('year')) {
-                <p>Includes one freely scheduled 30-minute review with repeat measurements.</p>
+                <p>{{ 'includesOneFreelyScheduled30Minute' | translate }}</p>
                 @if (plan.offers.includes('assessment') && credit) {
                   <p>
-                    Credit the CHF {{ credit.assessment }} assessment on conversion. CHF
-                    {{ credit.balance }} remaining on the annual fee before other charges.
+                    {{ 'creditTheChf' | translate }} {{ credit.assessment }}
+                    {{ 'assessmentOnConversionChf' | translate }} {{ credit.balance }}
+                    {{ 'remainingOnTheAnnualFeeBefore' | translate }}
                   </p>
                 }
               }
               <label
-                >Reason for recommendation<textarea [(ngModel)]="plan.rationale"></textarea>
+                >{{ 'reasonForRecommendation' | translate
+                }}<textarea [(ngModel)]="plan.rationale"></textarea>
               </label>
             </div>
           </details>
         </div>
         <section>
           @if (version) {
-            <a class="primary" [href]="url + '/reviews/' + version + '/pdf'" download
-              >Download customer PDF ↓</a
-            >
+            <a class="primary" [href]="url + '/reviews/' + version + '/pdf'" download>{{
+              'downloadCustomerPdf' | translate
+            }}</a>
           } @else if (suggestions.length) {
-            <p>Decide on each machine suggestion before approving the plan.</p>
+            <p>{{ 'decideOnEachMachineSuggestionBefore' | translate }}</p>
           } @else {
             <label class="chip"
-              ><input type="checkbox" [(ngModel)]="confirmed" />I checked the equipment, advice,
-              sources and customer-facing text for accuracy and privacy.</label
+              ><input type="checkbox" [(ngModel)]="confirmed" />{{
+                'iCheckedTheEquipmentAdviceSources' | translate
+              }}</label
             >
             <button class="primary" [disabled]="!confirmed" (click)="save()">
-              Approve & save for PDF
+              {{ 'approveSaveForPdf' | translate }}
             </button>
           }
         </section>
@@ -748,12 +852,12 @@
     </fieldset>
   }
   @if (busy()) {
-    <div role="status">Working…</div>
+    <div role="status">{{ 'working' | translate }}</div>
   }
   @if (error()) {
     <div role="alert">
       <span>{{ error() }}</span
-      ><button aria-label="Dismiss error" (click)="error.set('')">×</button>
+      ><button [attr.aria-label]="'dismissError' | translate" (click)="error.set('')">×</button>
     </div>
   }
 </main>

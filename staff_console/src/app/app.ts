@@ -1,3 +1,4 @@
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Transformation } from './transformation';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -34,13 +35,14 @@ interface ConversationMessage {
 
 @Component({
   selector: 'app-root',
-  imports: [Transformation],
+  imports: [TranslatePipe, Transformation],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
   protected readonly planning = signal(true);
+  readonly locale = inject(TranslateService);
   private readonly http = inject(HttpClient);
   private readonly conversationId = crypto.randomUUID();
 
@@ -51,10 +53,27 @@ export class App {
   protected readonly result = signal<StaffAssistantResponse | null>(null);
 
   protected readonly examples = [
-    'What is the current status of this membership?',
-    'What happened to this membership, and what can staff safely propose?',
-    'Check whether an open invoice explains the suspension.',
+    'whatIsTheCurrentStatusOf',
+    'whatHappenedToThisMembershipAnd',
+    'checkWhetherAnOpenInvoiceExplains',
   ];
+
+  constructor() {
+    this.updateDocument(this.locale.currentLang() ?? 'de-CH');
+  }
+
+  private updateDocument(lang: string) {
+    document.documentElement.lang = lang;
+    document.title = lang === 'en' ? 'FitnessLab | Staff console' : 'FitnessLab | Trainerbereich';
+  }
+
+  setLanguage(lang: 'de-CH' | 'en', trainer: Transformation) {
+    localStorage.setItem('fitnesslab.language', lang);
+    this.locale.use(lang);
+    this.updateDocument(lang);
+    this.error.set(null);
+    trainer.languageChanged();
+  }
 
   protected useExample(example: string): void {
     this.prompt.set(example);
@@ -90,8 +109,8 @@ export class App {
 
   private describeError(error: unknown): string {
     if (error instanceof HttpErrorResponse && error.status === 503) {
-      return 'The assistant is unavailable. Ask your administrator to configure the AI provider.';
+      return this.locale.instant('theAssistantIsUnavailableAskYour');
     }
-    return 'The assistant could not complete this request. Check the backend logs and try again.';
+    return this.locale.instant('theAssistantCouldNotCompleteThis');
   }
 }

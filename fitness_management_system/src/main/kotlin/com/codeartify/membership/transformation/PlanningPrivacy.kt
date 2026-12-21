@@ -1,5 +1,6 @@
 package com.codeartify.membership.transformation
 
+import com.codeartify.membership.Language
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -18,15 +19,16 @@ data class CoachingBrief(
     val commitment: String,
     val support: String,
     val running: Boolean,
-    val topics: Set<CoachingTopic>
+    val topics: Set<CoachingTopic>,
+    val language: Language
 )
 
 data class Disclosure(val brief: CoachingBrief, val equipment: List<Item>, val offers: List<Item>, val guides: List<Guide>) {
     companion object {
-        fun prepare(catalog: Catalog, intake: Intake, topics: Set<CoachingTopic>): Disclosure {
+        fun prepare(catalog: Catalog, intake: Intake, topics: Set<CoachingTopic>, language: Language = Language.GERMAN): Disclosure {
             catalog.checkIntake(intake)
             val brief = CoachingBrief(
-                intake.focus, intake.days, intake.selected, intake.commitment, intake.support, intake.running, topics
+                intake.focus, intake.days, intake.selected, intake.commitment, intake.support, intake.running, topics, language
             )
             val eligible = catalog.eligible(intake)
             return Disclosure(

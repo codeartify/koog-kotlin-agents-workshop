@@ -1,3 +1,4 @@
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -84,6 +85,7 @@ interface Entry {
     intake: ReturnType<typeof fresh>;
     plan: Plan;
     supplements?: ReturnType<typeof newScreening>;
+    language?: string;
   };
 }
 function fresh() {
@@ -120,11 +122,12 @@ function fresh() {
 
 @Component({
   selector: 'app-transformation',
-  imports: [FormsModule, JsonPipe],
+  imports: [TranslatePipe, FormsModule, JsonPipe],
   templateUrl: './transformation.html',
   styleUrl: './transformation.css',
 })
 export class Transformation {
+  readonly locale = inject(TranslateService);
   private http = inject(HttpClient);
   base = '/api/transformations';
   busy = signal(false);
@@ -143,7 +146,9 @@ export class Transformation {
     { kind: 'EGYM', label: 'EGYM' },
   ];
   machineLabel(id: string) {
-    return this.machines.find((m) => m.id === id)?.label ?? 'Unavailable machine';
+    return (
+      this.machines.find((m) => m.id === id)?.label ?? this.locale.instant('unavailableMachine')
+    );
   }
   goTo(panel: HTMLDetailsElement) {
     panel.open = true;
@@ -163,7 +168,7 @@ export class Transformation {
             (p) => p.exercises.length >= 24 && !p.exercises.some((e) => e.machine === machine),
           )
         ) {
-          this.error.set('Make room before adding a machine. Each phase allows 24 exercises.');
+          this.error.set(this.locale.instant('makeRoomBeforeAddingAMachine'));
           return;
         }
         if (!this.i.selected.includes(machine)) this.i.selected.push(machine);
@@ -225,12 +230,12 @@ export class Transformation {
   customerAgreed = false;
   topics: string[] = [];
   coachingTopics = [
-    ['BEGINNER', 'Beginner'],
-    ['EXPERIENCED', 'Experienced'],
-    ['MOBILITY', 'Mobility'],
-    ['WALKING_TECHNIQUE', 'Walking technique'],
-    ['MEAL_ROUTINE', 'Regular meals'],
-    ['SLEEP_ROUTINE', 'Sleep routine'],
+    ['BEGINNER', 'beginner'],
+    ['EXPERIENCED', 'experienced'],
+    ['MOBILITY', 'mobility'],
+    ['WALKING_TECHNIQUE', 'walkingTechnique'],
+    ['MEAL_ROUTINE', 'regularMeals'],
+    ['SLEEP_ROUTINE', 'sleepRoutine'],
   ];
 
   describeChoices(ids: string[]) {
@@ -238,18 +243,20 @@ export class Transformation {
       ids
         .map(
           (id) =>
-            this.coachingTopics.find((t) => t[0] === id)?.[1] ??
+            this.coachingTopics
+              .filter((t) => t[0] === id)
+              .map((t) => this.locale.instant(t[1]))[0] ??
             this.items.find((item) => item.id === id)?.label ??
             id,
         )
-        .join(', ') || 'None'
+        .join(', ') || this.locale.instant('none')
     );
   }
   goals: Record<string, string> = {
-    maintain: 'Maintain',
-    gain: 'Gain muscle',
-    fat: 'Lose fat',
-    both: 'Lose fat and gain muscle',
+    maintain: 'maintain',
+    gain: 'gainMuscle',
+    fat: 'loseFat',
+    both: 'loseFatAndGainMuscle',
   };
 
   closePreview() {
@@ -271,26 +278,48 @@ export class Transformation {
   }
   version = 0;
   fields = [
-    ['goals', 'Training goals'],
-    ['experience', 'Training experience'],
-    ['history', 'Conditions, injuries and surgery'],
-    ['diet', 'Meals and nutrition habits'],
-    ['recovery', 'Sleep, stress and recovery'],
-    ['notes', 'Private trainer observations'],
+    ['goals', 'trainingGoals'],
+    ['experience', 'trainingExperience'],
+    ['history', 'conditionsInjuriesAndSurgery'],
+    ['diet', 'mealsAndNutritionHabits'],
+    ['recovery', 'sleepStressAndRecovery'],
+    ['notes', 'privateTrainerObservations'],
   ] as const;
   readings = [
-    ['weight', 'Weight · kg'],
-    ['waist', 'Waist · cm'],
-    ['muscle', 'Skeletal muscle · kg'],
-    ['fat', 'Fat mass · kg'],
-    ['visceral', 'Visceral fat · L'],
+    ['weight', 'weightKg'],
+    ['waist', 'waistCm'],
+    ['muscle', 'skeletalMuscleKg'],
+    ['fat', 'fatMassKg'],
+    ['visceral', 'visceralFatL'],
   ] as const;
   sections = [
-    ['movement', 'Walking & running practice'],
-    ['nutrition', 'Meals & habits'],
-    ['tracking', 'Tracking progress'],
-    ['sleep', 'Sleep & recovery'],
+    ['movement', 'walkingRunningPractice'],
+    ['nutrition', 'mealsHabits'],
+    ['tracking', 'trackingProgress'],
+    ['sleep', 'sleepRecovery'],
   ] as const;
+
+  planLanguage = 'de-CH';
+
+  displayDate(date: string) {
+    return this.locale.currentLang() === 'de-CH' && date
+      ? date.split('-').reverse().join('.')
+      : date;
+  }
+
+  languageChanged() {
+    this.closePreview();
+    this.confirmed = false;
+    this.run(async () => {
+      const catalog = await firstValueFrom(
+        this.http.get<{ items: Item[]; guides: Guide[] }>(this.base + '/catalog'),
+      );
+      this.items = catalog.items;
+      this.guides = catalog.guides;
+    }).then(() => {
+      if (this.supplementOptions) this.suggestProducts();
+    });
+  }
 
   constructor() {
     this.run(async () => {
@@ -356,9 +385,7 @@ export class Transformation {
         return;
       }
     }
-    this.error.set(
-      'No free review week. Check the last phase end week or edit an existing review.',
-    );
+    this.error.set(this.locale.instant('noFreeReviewWeekCheckThe'));
   }
 
   async run(action: () => Promise<void>) {
@@ -373,13 +400,15 @@ export class Transformation {
         return;
       }
       this.error.set(
-        code === 503
-          ? 'AI planning is unavailable. Choose a local draft or contact your administrator.'
-          : code === 422
-            ? 'Check screening, measurements, unique machines, weeks, macros and package choices.'
-            : code === 400
-              ? 'Complete all required fields and numeric values.'
-              : 'Request failed or proposal could not be verified. Retry or use the local template.',
+        code === 502
+          ? this.locale.instant('wrongLanguage')
+          : code === 503
+            ? this.locale.instant('aiPlanningIsUnavailableChooseA')
+            : code === 422
+              ? this.locale.instant('checkScreeningMeasurementsUniqueMachinesWeeks')
+              : code === 400
+                ? this.locale.instant('completeAllRequiredFieldsAndNumeric')
+                : this.locale.instant('requestFailedOrProposalCouldNot'),
       );
     } finally {
       this.busy.set(false);
@@ -419,6 +448,7 @@ export class Transformation {
     } else {
       this.i = intake;
       this.plan = plan;
+      this.planLanguage = entry.review.language ?? 'en';
       this.version = entry.id;
       this.supplements = structuredClone(entry.review.supplements ?? newScreening());
       if (this.supplements.selected.length) this.suggestProducts();
@@ -441,7 +471,7 @@ export class Transformation {
       this.visits = seca(await csv.text());
       if (!this.visits.length) throw Error();
     } catch {
-      this.error.set('Use a German seca TableView CSV with dated weight values (up to 2 MB).');
+      this.error.set(this.locale.instant('useAGermanSecaTableviewCsv'));
     } finally {
       this.busy.set(false);
     }
@@ -476,6 +506,7 @@ export class Transformation {
         }),
       );
       this.resetScreening();
+      this.planLanguage = this.locale.currentLang() ?? 'de-CH';
       this.plan = result.plan;
       this.suggestions = result.suggestions;
       this.host.nativeElement.scrollIntoView({ block: 'start' });
@@ -489,6 +520,7 @@ export class Transformation {
         intake: this.i,
         plan: this.plan!,
         confirmed: this.confirmed,
+        language: this.planLanguage,
         supplements: this.supplements,
       });
       const id = await firstValueFrom(this.http.post<number>(this.url + '/reviews', review));

@@ -1,5 +1,6 @@
 package com.codeartify.membership.staff_assistant
 
+import com.codeartify.membership.Language
 import com.codeartify.membership.managing_memberships.domain.values.MembershipStatus
 import org.springframework.stereotype.Component
 
@@ -20,26 +21,27 @@ class MembershipProposalValidator(
     fun validate(
         draft: AgentAssessmentDraft,
         membership: MembershipSnapshot?,
-        knownEvidenceReferences: Set<String>
+        knownEvidenceReferences: Set<String>,
+        language: Language = Language.ENGLISH
     ): MembershipCaseAssessment {
         val warnings = mutableListOf<String>()
 
         if (membership == null && draft.membershipId != null) {
-            warnings += "The membership referenced by the agent could not be verified."
+            warnings += language.text("The membership referenced by the agent could not be verified.", "Das angegebene Abo konnte nicht geprüft werden.")
         }
 
         val possibleActions = membership?.let { actionPolicy.allowedFor(it.status) }.orEmpty()
         val proposedAction = draft.proposedAction?.takeIf { proposal ->
             val allowed = proposal in possibleActions
             if (!allowed) {
-                warnings += "The proposed action $proposal is not allowed by the current membership state."
+                warnings += language.text("The proposed action $proposal is not allowed by the current membership state.", "Der aktuelle Abostatus erlaubt die vorgeschlagene Aktion nicht.")
             }
             allowed
         }
 
         val relevantEvidence = draft.evidenceReferences.filter { it in knownEvidenceReferences }
         if (relevantEvidence.size != draft.evidenceReferences.size) {
-            warnings += "The agent referenced unknown evidence; unsupported references were removed."
+            warnings += language.text("The agent referenced unknown evidence; unsupported references were removed.", "Nicht belegte Verweise des Assistenten wurden entfernt.")
         }
 
         return MembershipCaseAssessment(

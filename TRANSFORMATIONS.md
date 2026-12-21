@@ -4,6 +4,14 @@ Run `docker compose up --build` and open [the staff console](http://localhost:42
 
 **Synthetic data only.** This deployment has no staff authentication or customer-level access controls. Keep it on an isolated development machine. Before handling real health records, add access control, audit and retention policies, secure transport and storage, an approved provider agreement, consent management and professional review of the coaching rules. The database records the trainer’s statement of consent. It cannot establish who made the statement or whether the customer understood it.
 
+## Language
+
+The staff console starts in Swiss Standard German (`de-CH`). Choose English in the header to switch both assistants. Only the language preference is stored in browser local storage. Angular uses bundled ngx-translate dictionaries and sends the selected language in `Accept-Language`. Unsupported or missing language preferences default to Swiss Standard German.
+
+New recommendations use the selected language. Switching languages closes the sharing preview. Approval is bound to the language of the coaching brief. The planning and membership agents receive explicit output-language instructions. A local language detector rejects responses that fail the language check. This is a heuristic, especially for short phrases. Check the wording before approval.
+
+An existing draft or saved review retains its original wording. To create a translated replacement, return to intake and generate a new draft. PDFs use the stored language. Legacy reviews without a language retain English. Customer input, custom catalogue entries, product names, technical identifiers, source links and JSON field names are preserved.
+
 ## Trainer workflow
 
 1. Enter a goal, experience, medical history, nutrition, recovery, trainer-estimated maintenance energy and walking observations. Use “none” for a negative history. Record a weight manually or choose a visit from the German seca TableView CSV. The browser reads the file locally. Only the selected date, weight, skeletal muscle, fat mass and visceral fat are copied. Record waist separately.

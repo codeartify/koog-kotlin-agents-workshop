@@ -1,3 +1,4 @@
+import { translations } from './language';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -14,7 +15,7 @@ const members = [
 async function trainerConsole() {
   TestBed.configureTestingModule({
     imports: [Transformation],
-    providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [translations('en'), provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(Transformation);
   const screen = within(fixture.nativeElement);
