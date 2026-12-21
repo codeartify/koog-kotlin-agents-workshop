@@ -62,3 +62,9 @@ create table if not exists transformation_ai_permission (
     attested_at timestamptz
 );
 create index if not exists pending_ai_expiry on transformation_ai_permission(expires_at) where attested_at is null;
+
+-- Confirm stock and set local CHF prices before selling. Never reactivate retired items on restart.
+insert into transformation_item(id,kind,label,chf) values
+('prozis-creatine','SUPPLEMENT','Prozis Creatine MicronPure 300 g',null),
+('prozis-whey','SUPPLEMENT','Prozis 100% Real Whey Protein 400 g',null)
+on conflict do nothing;

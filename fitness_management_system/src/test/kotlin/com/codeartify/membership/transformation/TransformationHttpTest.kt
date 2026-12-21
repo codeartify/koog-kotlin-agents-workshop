@@ -112,6 +112,43 @@ class TransformationHttpTest(
         assertThat(response.body.orEmpty()).doesNotContain("private@example.org")
     }
 
+    @Test
+    fun `the trainer can keep a supplement discussion private or share a reviewed product`() {
+        val member = registerMember()
+        val intake = assessment()
+        val plan = draft(member, intake)
+        val screening = SupplementReview(
+            interested = true, suitabilityChecked = true, dairySuitable = true, foodProtein = 95
+        )
+        val options = http.postForObject("/api/transformations/supplements",
+            SupplementRequest(screening, plan.macros.protein), Array<SupplementOption>::class.java)!!
+        val whey = options.single().product
+        assertThat(whey.id).isEqualTo("prozis-whey")
+
+        fun approvedPdf(include: Boolean): String {
+            val choice = screening.copy(selected = listOf(whey.id), includeInPdf = include)
+            val review = Review(intake, plan, true, choice)
+            val id = http.postForObject("$member/reviews", review, Long::class.javaObjectType)
+            val bytes = http.getForObject("$member/reviews/$id/pdf", ByteArray::class.java)!!
+            return Loader.loadPDF(bytes).use { PDFTextStripper().getText(it) }
+        }
+
+        assertThat(approvedPdf(false)).doesNotContain("Prozis")
+        assertThat(history(member).single().review.supplements.selected).containsExactly(whey.id)
+        assertThat(approvedPdf(true)).contains(whey.label, "No purchase is required")
+    }
+
+    @Test
+    fun `an unapproved supplement cannot be inserted into a review via the API`() {
+        val member = registerMember()
+        val intake = assessment()
+        val choice = SupplementReview(selected = listOf("prozis-creatine"), includeInPdf = true)
+        val review = Review(intake, draft(member, intake), true, choice)
+        val response = http.postForEntity("$member/reviews", review, JsonNode::class.java)
+        assertThat(response.statusCode.value()).isEqualTo(422)
+        assertThat(history(member)).isEmpty()
+    }
+
     companion object {
         @JvmStatic
         @DynamicPropertySource

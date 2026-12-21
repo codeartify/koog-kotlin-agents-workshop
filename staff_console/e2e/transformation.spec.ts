@@ -149,3 +149,30 @@ test('consent is optional and resets when the trainer leaves the preview', async
   await preview.tap();
   await expect(send).toBeDisabled();
 });
+
+test('supplements require an opt-in and a fresh review when protein intake changes', async ({
+  page,
+}) => {
+  await assessment(page);
+  await generate(page);
+  await page.getByText(/Optional supplements/).tap();
+  await page.getByLabel(/Customer wants to discuss supplements/).check();
+  const check = page.getByRole('button', { name: 'Check Prozis options' });
+  await expect(check).toBeDisabled();
+  const dietaryProtein = page.getByLabel(/Estimated protein from food/);
+  await dietaryProtein.fill('90');
+  await page.getByLabel(/Milk protein is suitable/).check();
+  await page.getByLabel(/I checked product labels/).check();
+  await check.tap();
+  const whey = page.getByLabel(/Prozis 100% Real Whey/);
+  await expect(whey).not.toBeChecked();
+  await expect(page.getByLabel(/Prozis Creatine/)).toHaveCount(0);
+  await whey.check();
+  const share = page.getByLabel(/Include selected products/);
+  await expect(share).not.toBeChecked();
+  await share.check();
+  await dietaryProtein.fill('130');
+  await expect(share).toHaveCount(0);
+  await check.tap();
+  await expect(page.getByText(/No matching supplement/)).toBeVisible();
+});

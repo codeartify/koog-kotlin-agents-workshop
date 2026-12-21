@@ -16,7 +16,10 @@ import java.time.LocalDate
 import java.time.Period
 
 data class Member(val id: String, val name: String, val age: Int)
-data class Review(val intake: Intake, val plan: Plan, val confirmed: Boolean)
+data class Review(
+    val intake: Intake, val plan: Plan, val confirmed: Boolean,
+    val supplements: SupplementReview = SupplementReview()
+)
 data class Entry(val id: Long, val review: Review)
 data class RequestDraft(
     val intake: Intake, val useAgent: Boolean = false,
@@ -98,11 +101,19 @@ class TransformationController(
         }
     }
 
+    @PostMapping("/supplements")
+    fun supplements(@RequestBody request: SupplementRequest): List<SupplementOption> {
+        if (request.proteinTarget !in 20..400) throw PlanValidation(listOf("Check the daily protein target."))
+        return request.review.suggestions(store.catalog(), request.proteinTarget)
+    }
+
     @PostMapping("/{id}/reviews")
     fun save(@PathVariable id: String, @RequestBody review: Review): Long {
         member(id)
         if (!review.confirmed) throw PlanValidation(listOf("Confirm the trainer review before saving."))
-        store.catalog().validate(review.intake, review.plan)
+        val catalog = store.catalog()
+        catalog.validate(review.intake, review.plan)
+        review.supplements.approved(catalog, review.plan.macros.protein)
         return store.append(id, review)
     }
 

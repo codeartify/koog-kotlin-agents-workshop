@@ -574,7 +574,11 @@
             <div class="body">
               <div class="grid numbers">
                 <label
-                  >Protein · g<input type="number" required [(ngModel)]="plan.macros.protein"
+                  >Protein · g<input
+                    type="number"
+                    required
+                    [(ngModel)]="plan.macros.protein"
+                    (ngModelChange)="clearProducts()"
                 /></label>
                 <label
                   >Carbohydrate · g<input type="number" required [(ngModel)]="plan.macros.carbs"
@@ -596,6 +600,99 @@
                   {{ g.source }}
                 }
               </details>
+            </div>
+          </details>
+          <details class="panel">
+            <summary>
+              <span
+                >Optional supplements<em
+                  >Prozis · {{ supplements.selected.length }} selected ·
+                  {{ supplements.includeInPdf ? 'Include in PDF' : 'Trainer only' }}</em
+                ></span
+              >
+            </summary>
+            <div class="body">
+              <p>
+                Start with food and training. These products are sold by the gym. No purchase is
+                required. Screening stays local.
+              </p>
+              <label class="chip"
+                ><input
+                  type="checkbox"
+                  [(ngModel)]="supplements.interested"
+                  (ngModelChange)="!$event && resetScreening()"
+                />Customer wants to discuss supplements</label
+              >
+              @if (supplements.interested) {
+                <div (input)="clearProducts()">
+                  <label
+                    >Estimated protein from food · g/day
+                    <input
+                      type="number"
+                      min="0"
+                      max="400"
+                      step="1"
+                      placeholder="Unknown"
+                      [(ngModel)]="supplements.foodProtein"
+                  /></label>
+                  <p>
+                    Plan target · {{ plan.macros.protein }} g/day. Leave the estimate blank if
+                    unknown.
+                  </p>
+                  <label class="chip"
+                    ><input type="checkbox" [(ngModel)]="supplements.dairySuitable" />Milk protein
+                    is suitable and dairy is tolerated</label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" [(ngModel)]="supplements.repeatedEfforts" />Goal
+                    includes repeated short, high-intensity strength efforts</label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" [(ngModel)]="supplements.suitabilityChecked" />I checked
+                    product labels, allergies, existing supplements and suitability. Any health or
+                    medication concerns have been cleared by a healthcare professional.</label
+                  >
+                </div>
+                <button [disabled]="!supplements.suitabilityChecked" (click)="suggestProducts()">
+                  Check Prozis options
+                </button>
+                @if (supplementOptions; as options) {
+                  @for (option of options; track option.product.id) {
+                    <article>
+                      <label class="chip"
+                        ><input
+                          type="checkbox"
+                          [checked]="supplements.selected.includes(option.product.id)"
+                          (change)="chooseProduct(option.product.id)"
+                        />{{ option.product.label }}</label
+                      >
+                      <p>{{ option.reason }}</p>
+                      <small>{{
+                        option.product.chf === null
+                          ? 'Confirm stock and price'
+                          : 'CHF ' + option.product.chf
+                      }}</small>
+                    </article>
+                  } @empty {
+                    <p>No matching supplement. Continue with the food and training plan.</p>
+                  }
+                }
+                @if (supplements.selected.length) {
+                  <label class="chip"
+                    ><input type="checkbox" [(ngModel)]="supplements.includeInPdf" />Include
+                    selected products and reasons in the customer PDF</label
+                  >
+                }
+                <p>
+                  Evidence · NIH Office of Dietary Supplements,
+                  <a
+                    href="https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/"
+                    target="_blank"
+                    rel="noreferrer"
+                    >Exercise and Athletic Performance</a
+                  >. Evidence concerns ingredients, not brand superiority.
+                </p>
+              }
             </div>
           </details>
           <details class="panel">

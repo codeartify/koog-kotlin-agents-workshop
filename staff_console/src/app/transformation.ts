@@ -63,9 +63,28 @@ interface Preview {
     guides: Guide[];
   };
 }
+function newScreening() {
+  return {
+    interested: false,
+    suitabilityChecked: false,
+    repeatedEfforts: false,
+    foodProtein: null as number | null,
+    dairySuitable: false,
+    selected: [] as string[],
+    includeInPdf: false,
+  };
+}
+interface SupplementOption {
+  product: Item;
+  reason: string;
+}
 interface Entry {
   id: number;
-  review: { intake: ReturnType<typeof fresh>; plan: Plan };
+  review: {
+    intake: ReturnType<typeof fresh>;
+    plan: Plan;
+    supplements?: ReturnType<typeof newScreening>;
+  };
 }
 function fresh() {
   const now = new Date();
@@ -169,6 +188,38 @@ export class Transformation {
     this.suggestions = this.suggestions.filter((s) => s !== suggestion);
     this.changed();
   }
+  supplements = newScreening();
+  supplementOptions: SupplementOption[] | null = null;
+
+  clearProducts() {
+    this.supplementOptions = null;
+    this.supplements.selected = [];
+    this.supplements.includeInPdf = false;
+  }
+
+  resetScreening() {
+    this.supplements = newScreening();
+    this.supplementOptions = null;
+  }
+
+  suggestProducts() {
+    if (!this.plan || !this.supplements.interested || !this.supplements.suitabilityChecked) return;
+    const proteinTarget = this.plan.macros.protein;
+    this.run(async () => {
+      this.supplementOptions = await firstValueFrom(
+        this.http.post<SupplementOption[]>(this.base + '/supplements', {
+          review: this.supplements,
+          proteinTarget,
+        }),
+      );
+    });
+  }
+
+  chooseProduct(id: string) {
+    this.toggle(this.supplements.selected, id);
+    this.supplements.includeInPdf = false;
+  }
+
   confirmed = false;
   preview: Preview | null = null;
   customerAgreed = false;
@@ -344,6 +395,7 @@ export class Transformation {
       });
   }
   reset() {
+    this.resetScreening();
     this.i = fresh();
     this.i.age = this.members.find((m) => m.id === this.member)?.age ?? null;
     this.visits = [];
@@ -368,6 +420,8 @@ export class Transformation {
       this.i = intake;
       this.plan = plan;
       this.version = entry.id;
+      this.supplements = structuredClone(entry.review.supplements ?? newScreening());
+      if (this.supplements.selected.length) this.suggestProducts();
     }
   }
   changed() {
@@ -421,6 +475,7 @@ export class Transformation {
           permission,
         }),
       );
+      this.resetScreening();
       this.plan = result.plan;
       this.suggestions = result.suggestions;
       this.host.nativeElement.scrollIntoView({ block: 'start' });
@@ -434,6 +489,7 @@ export class Transformation {
         intake: this.i,
         plan: this.plan!,
         confirmed: this.confirmed,
+        supplements: this.supplements,
       });
       const id = await firstValueFrom(this.http.post<number>(this.url + '/reviews', review));
       this.version = id;

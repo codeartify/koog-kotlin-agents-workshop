@@ -96,6 +96,18 @@ fun customerPdf(name: String, review: Review, catalog: Catalog): ByteArray = PDD
     p.line("Daily nutrition targets", 16f, true)
     with(plan.macros) { p.line("$calories kcal    /    $protein g protein    /    $carbs g carbohydrate    /    $fat g fat") }
     p.line(plan.nutrition)
+    if (review.supplements.includeInPdf) {
+        val products = review.supplements.approved(catalog, plan.macros.protein)
+        p.line("Optional supplements", 16f, true)
+        p.line("The gym sells these products. No purchase is required.")
+        products.forEach {
+            p.line(it.product.label, 11f, true)
+            p.line(it.reason)
+        }
+        p.line("Check the label and allergens. Ask a healthcare professional if suitability is uncertain.")
+        p.line("NIH Office of Dietary Supplements, Exercise and Athletic Performance", 9f)
+        p.line("https://ods.od.nih.gov/factsheets/ExerciseAndAthleticPerformance-HealthProfessional/", 9f)
+    }
     p.line("Sleep and recovery", 16f, true)
     p.line(plan.sleep)
     p.line("Track and review", 16f, true)
