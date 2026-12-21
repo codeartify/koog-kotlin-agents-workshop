@@ -101,7 +101,7 @@ fun customerPdf(name: String, review: Review, catalog: Catalog): ByteArray = PDD
     p.line("Track and review", 16f, true)
     p.line(plan.tracking)
     p.line("Suggested review weeks: " + plan.checkIns.joinToString())
-    p.line("Repeat gait observation, seca and maximum strength with your trainer. Agree on timing and any extra fees first.")
+    p.line("Repeat gait observation, seca, EGYM Hub flexibility and maximum strength with your trainer. Agree on timing and any extra fees first.")
     p.line("Further reading", 15f, true)
     catalog.guides.forEach { p.line(it.title, 10f, true); p.line(it.source, 9f) }
     p.line("Individual programming and targets are coaching estimates. Stop if you experience pain and seek professional advice.", 9f)

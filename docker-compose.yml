@@ -84,6 +84,7 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://fitness-management-db:5432/fitness-management
       SPRING_KAFKA_BOOTSTRAP_SERVERS: broker:29092
+      APP_SEED_SAMPLES: ${APP_SEED_SAMPLES:-false}
       AI_KOOG_GOOGLE_ENABLED: ${AI_KOOG_GOOGLE_ENABLED:-false}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
     ports:

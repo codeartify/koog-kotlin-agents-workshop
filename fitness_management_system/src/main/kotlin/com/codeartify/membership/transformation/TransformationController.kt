@@ -73,7 +73,7 @@ class TransformationController(
         val c = store.catalog()
         val i = request.intake
         c.checkIntake(i)
-        if (!request.useAgent) return Draft(template(c,i).also { c.validate(i,it) }, listOf("Local template"))
+        if (!request.useAgent) return Draft(template(c,i).also { c.validate(i, it, draft = true) }, listOf("Local template"))
         val previous = store.history(id).firstOrNull { it.review.intake.reading.date < i.reading.date }
         return agent.draft(c, i, previous?.review?.intake?.reading)
     }

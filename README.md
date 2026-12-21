@@ -1,24 +1,13 @@
-# Building AI Agents with Koog and Kotlin
+# FitnessLab staff console
 
-This workshop repository contains a staff-facing membership operations assistant built with Koog, Kotlin, Spring Boot,
-Angular, Event Sourcing, CQRS, and Kafka. The agent can investigate customer and membership data with read-only tools,
-cite a semantic event-history projection, and prepare an action proposal. Deterministic Kotlin code validates the
-proposal; no mutating membership tool is exposed.
+[Transformation plans](TRANSFORMATIONS.md) open first. Trainers record an assessment, review proposed changes and export a customer PDF. The membership assistant uses read-only tools to investigate a member’s history. Staff retain responsibility for decisions.
 
-## Workshop Baseline
-
-This independent workshop repository preserves the reachable Git history of the `solutions` branch from
-`https://github.com/codeartify/devopsdays2026.git` at source commit
-`c63662f725c459659966eac290ec461f26f1734a`. The source commit is also marked by the annotated
-`workshop-source-baseline` tag.
-
-The baseline is pinned to Spring Boot 3.5.14, Kotlin 2.3.21, Java 25 (including the Java source/target and Kotlin JVM
-target), and Axon Framework 5.1.0. Use the build and service startup commands documented below to verify it.
+Use only synthetic data until access controls and handling of health records have been reviewed. See the [deployment limitations](TRANSFORMATIONS.md).
 
 ## License
 
 This project is the property of Codeartify GmbH and may only be used under the terms of the
-[Codeartify Workshop License Agreement](./LICENSE.md).
+[Codeartify license agreement](./LICENSE.md).
 
 ## Services
 
@@ -36,7 +25,7 @@ This project is the property of Codeartify GmbH and may only be used under the t
     - hosts the Koog membership staff assistant at `/api/staff-assistant`
 
 - `staff_console` on `http://localhost:4200`
-    - provides the Angular 22 staff conversation UI
+    - provides the Angular 22 trainer console and membership assistant
     - shows the structured case assessment, evidence, safe actions, warnings, and tool trace
 
 ## Infrastructure
@@ -127,33 +116,9 @@ The repo already contains IntelliJ HTTP client files under [`resources/requests`
 
 These files store `customerId`, `planId`, and `membershipId` for the next requests.
 
-## Synthetic Workshop Cases
+## Test records
 
-`fitness_management_system` seeds four plans and 12 deterministic synthetic membership cases on startup. The fixtures
-cover `ACTIVE`, `PAUSED`, `SUSPENDED`, and `CANCELLED` memberships. They are idempotent: fixed membership IDs and an
-event-store existence check prevent lifecycle events and invoices from being created again after a restart. Set
-`WORKSHOP_SEED_ENABLED=false` to start without these fixtures.
-
-The primary investigation case is **Maya Example**:
-
-- customer ID: `workshop-customer-01`
-- membership ID: `20000000-0000-4000-8000-000000000001`
-- plan: Workshop Half-year
-- lifecycle: activated, paused, resumed, suspended
-- current status: `SUSPENDED`
-- invoice: one `OPEN` invoice issued by the regular membership billing policy
-
-The open invoice is due in the future and the suspension event has no recorded reason. A grounded answer should report
-both facts without claiming that the invoice caused the suspension. Deterministic policy allows staff to propose
-`REACTIVATE` or `CANCEL`, with human confirmation still required.
-
-Useful assistant prompts include:
-
-```text
-Find member Maya and explain the current membership status.
-What happened to this membership, and what can staff safely propose?
-Check whether an open invoice explains the suspension.
-```
+New installations start without sample members. To load examples in an isolated development database, set `APP_SEED_SAMPLES=true` in `.env` before starting the services. Switching it off leaves existing records intact.
 
 The equivalent Postman collection can be found and imported from here:
 [`resources/requests/postman/request_collection.json`](./resources/requests/postman/request_collection.json).
@@ -455,7 +420,3 @@ mvn -B -ntp -Ddocker.compose.skip=true clean verify
 - Both services use PostgreSQL for data storage.
 - `fitness_management_system` uses Axon with PostgreSQL-backed event storage.
 - Kafka is used only for cross-service integration, not as the Axon event store.
-
-## Transformation plans
-
-[Try the trainer workflow, configure Koog and run the tests](TRANSFORMATIONS.md). Use synthetic workshop data only.

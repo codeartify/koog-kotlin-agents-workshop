@@ -15,6 +15,7 @@ private fun MutableList<String>.text(label: String, value: String) {
     if (value.length > 1500) add("Shorten $label to 1500 characters.")
 }
 
+data class FlexibilityTest(val area: String, val result: String)
 data class Strength(val machine: String, val kg: Double)
 data class Reading(
     val date: LocalDate,
@@ -24,7 +25,8 @@ data class Reading(
     val fat: Double? = null,
     val visceral: Double? = null,
     val gait: String,
-    val strength: List<Strength>
+    val strength: List<Strength>,
+    val flexibility: List<FlexibilityTest> = emptyList()
 )
 
 data class Intake(
@@ -70,6 +72,13 @@ data class Catalog(val items: List<Item>, val guides: List<Guide>) {
         text("Training experience", i.experience)
         if (i.notes.length > 1500) add("Shorten trainer notes to 1500 characters.")
         with(i.reading) {
+            if (flexibility.size > 24) add("Enter up to 24 EGYM Hub results.")
+            flexibility.forEachIndexed { index, test ->
+                if (test.area.isBlank() || test.area.length > 80)
+                    add("Enter a test name of up to 80 characters in flexibility row ${index + 1}.")
+                if (test.result.isBlank() || test.result.length > 160)
+                    add("Enter a result of up to 160 characters in flexibility row ${index + 1}.")
+            }
             if (gait.length > 1500) add("Shorten walking analysis to 1500 characters.")
             if (date.isAfter(LocalDate.now(java.time.ZoneId.of("Europe/Zurich"))))
                 add("Choose a measurement date of today or earlier.")
@@ -98,7 +107,7 @@ data class Catalog(val items: List<Item>, val guides: List<Guide>) {
         if (i.running) addAll(ids("RUN"))
     }.filter { id -> items.any { it.id == id && it.kind in setOf("SERVICE","PASS","CHECK","RUN") } }
 
-    fun validate(i: Intake, plan: Plan) = with(plan) {
+    fun validate(i: Intake, plan: Plan, draft: Boolean = false) = with(plan) {
         checkIntake(i)
         validateFields {
             if (phases.size !in 1..8) add("Use 1 to 8 phases.")
@@ -120,7 +129,7 @@ data class Catalog(val items: List<Item>, val guides: List<Guide>) {
             phases.forEachIndexed { index, phase ->
                 val label = "Phase ${index+1}"
                 text("$label progression", phase.focus)
-                if (phase.exercises.size !in 1..24) add("$label needs 1 to 24 exercises.")
+                if (phase.exercises.size > 24 || (phase.exercises.isEmpty() && !draft)) add("$label needs 1 to 24 exercises.")
                 if (phase.exercises.distinctBy { it.machine to it.session }.size != phase.exercises.size)
                     add("$label repeats a machine in the same session.")
                 phase.exercises.forEachIndexed { row, ex ->

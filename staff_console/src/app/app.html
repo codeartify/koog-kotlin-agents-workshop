@@ -7,13 +7,12 @@
   </button>
 </header>
 
-@if (planning()) {
-  <app-transformation />
-} @else {
+<app-transformation [style.display]="planning() ? 'block' : 'none'" />
+@if (!planning()) {
   <main>
     <section class="intro">
       <div>
-        <p class="eyebrow">Koog + Kotlin workshop system</p>
+        <p class="eyebrow">FitnessLab · Member services</p>
         <h1>Membership case assistant</h1>
         <p>
           Investigate a member’s story, inspect the evidence, and prepare a safe proposal for staff
@@ -33,7 +32,7 @@
             <p class="eyebrow">Conversation</p>
             <h2>Ask about a membership</h2>
           </div>
-          <span class="koog-badge">Powered by Koog</span>
+          <span class="koog-badge">Staff only</span>
         </div>
 
         @if (messages().length === 0) {
@@ -162,9 +161,9 @@
             <span>01</span>
             <p>Ask a question</p>
             <span>02</span>
-            <p>Inspect the tool trace</p>
+            <p>Review the evidence</p>
             <span>03</span>
-            <p>Review the safe proposal</p>
+            <p>Decide on next steps</p>
           </div>
         }
       </aside>

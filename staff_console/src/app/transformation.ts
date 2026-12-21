@@ -27,6 +27,11 @@ interface Exercise {
   reps: number;
   session: string;
 }
+interface Suggestion {
+  action: 'ADD' | 'REMOVE';
+  machine: string;
+  reason: string;
+}
 interface Plan {
   phases: { throughWeek: number; focus: string; exercises: Exercise[] }[];
   checkIns: number[];
@@ -68,6 +73,7 @@ function fresh() {
       fat: null as number | null,
       visceral: null as number | null,
       gait: '',
+      flexibility: [] as { area: string; result: string }[],
       strength: [] as { machine: string; kg: number | null }[],
     },
   };
@@ -92,7 +98,57 @@ export class Transformation {
   i = fresh();
   visits: ReturnType<typeof seca> = [];
   plan: Plan | null = null;
-  trace: string[] = [];
+  suggestions: Suggestion[] = [];
+  stationGroups = [
+    { kind: 'FLEXX', label: 'fle-xx' },
+    { kind: 'EGYM', label: 'EGYM' },
+  ];
+  machineLabel(id: string) {
+    return this.machines.find((m) => m.id === id)?.label ?? 'Unavailable machine';
+  }
+  goTo(panel: HTMLDetailsElement) {
+    panel.open = true;
+    panel.querySelector('summary')?.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+  }
+  decide(suggestion: Suggestion, apply: boolean) {
+    const plan = this.plan;
+    if (!plan || !this.suggestions.includes(suggestion)) return;
+    if (apply) {
+      const machine = suggestion.machine;
+      const station = this.machines.find((m) => m.id === machine);
+      if (!station) return;
+      if (suggestion.action === 'ADD') {
+        if (
+          plan.phases.some(
+            (p) => p.exercises.length >= 24 && !p.exercises.some((e) => e.machine === machine),
+          )
+        ) {
+          this.error.set('Make room before adding a machine. Each phase allows 24 exercises.');
+          return;
+        }
+        if (!this.i.selected.includes(machine)) this.i.selected.push(machine);
+        plan.phases.forEach((p, index) => {
+          if (!p.exercises.some((e) => e.machine === machine)) {
+            const level = Math.min(index, 2);
+            const mobility = station.kind === 'FLEXX';
+            p.exercises.push({
+              machine,
+              session: 'A',
+              sets: mobility ? 1 : level + 1,
+              reps: mobility ? 5 : 12 - 2 * level,
+            });
+          }
+        });
+      } else {
+        this.i.selected = this.i.selected.filter((id) => id !== machine);
+        for (const phase of plan.phases)
+          phase.exercises = phase.exercises.filter((e) => e.machine !== machine);
+      }
+    }
+    this.suggestions = this.suggestions.filter((s) => s !== suggestion);
+    this.changed();
+  }
   confirmed = false;
   cloud = false;
   version = 0;
@@ -163,6 +219,10 @@ export class Transformation {
       'input:invalid, textarea:invalid',
     );
     if (!invalid) return true;
+    for (let parent = invalid.parentElement; parent; parent = parent.parentElement) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+    }
+    invalid.focus();
     invalid.reportValidity();
     return false;
   }
@@ -196,7 +256,7 @@ export class Transformation {
       }
       this.error.set(
         code === 503
-          ? 'Koog is disabled. Choose the local template or configure Google in the workshop environment.'
+          ? 'AI planning is unavailable. Choose a local draft or contact your administrator.'
           : code === 422
             ? 'Check screening, measurements, unique machines, weeks, macros and package choices.'
             : code === 400
@@ -222,14 +282,18 @@ export class Transformation {
     this.visits = [];
     this.cloud = false;
     this.plan = null;
-    this.trace = [];
+    this.suggestions = [];
     this.changed();
+    this.host.nativeElement
+      .querySelectorAll('details')
+      .forEach((panel) => (panel.open = panel.id === 'intake'));
   }
   open(entry: Entry, repeat = false) {
     this.reset();
     const { intake, plan } = structuredClone(entry.review);
     if (repeat) {
       const { age, reading } = this.i;
+      reading.flexibility = intake.reading.flexibility.map((t) => ({ area: t.area, result: '' }));
       reading.strength = intake.reading.strength.map((x) => ({ machine: x.machine, kg: null }));
       this.i = { ...intake, age, reading, screened: false };
     } else {
@@ -277,18 +341,19 @@ export class Transformation {
     if (!this.validFields()) return;
     this.run(async () => {
       const result = await firstValueFrom(
-        this.http.post<{ plan: Plan; trace: string[] }>(this.url + '/draft', {
+        this.http.post<{ plan: Plan; suggestions: Suggestion[] }>(this.url + '/draft', {
           intake: this.i,
           useAgent: this.cloud,
         }),
       );
       this.plan = result.plan;
-      this.trace = result.trace;
+      this.suggestions = result.suggestions;
+      this.host.nativeElement.scrollIntoView({ block: 'start' });
       this.changed();
     });
   }
   save() {
-    if (!this.validFields()) return;
+    if (this.suggestions.length || !this.confirmed || !this.validFields()) return;
     this.run(async () => {
       const review = structuredClone({
         intake: this.i,

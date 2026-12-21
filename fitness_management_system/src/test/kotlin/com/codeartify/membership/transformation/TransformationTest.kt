@@ -70,6 +70,43 @@ class TransformationTest {
         }
     }
 
+    @Test fun `trainer choices survive proposals and strength readings do not select machines`() {
+        val changes = listOf(
+            MachineSuggestion("leg", MachineAction.ADD, "Support the stated strength goal."),
+            MachineSuggestion("hip", MachineAction.REMOVE, "Review the recorded mobility constraint.")
+        )
+        val draft = verifiedDraft(catalog, intake, AgentProposal(plan, changes), emptyList())
+        assertEquals(changes, draft.suggestions)
+        assertTrue(draft.plan.phases.all { it.exercises.map(Exercise::machine) == listOf("hip") })
+        val empty = intake.copy(selected = emptyList())
+        val unassigned = template(catalog, empty)
+        catalog.validate(empty, unassigned, draft = true)
+        assertThrows(PlanValidation::class.java) { catalog.validate(empty, unassigned) }
+    }
+
+    @Test fun `reject silent changes and unexplained or ineligible machine suggestions`() {
+        val add = MachineSuggestion("leg", MachineAction.ADD, "Improve strength")
+        val phase = plan.phases.first()
+        val extra = Exercise("leg", 1, 10, "A")
+        for (rows in listOf(emptyList(), phase.exercises + extra)) {
+            val altered = plan.copy(phases = listOf(phase.copy(exercises = rows)) + plan.phases.drop(1))
+            assertThrows(IllegalArgumentException::class.java) {
+                verifiedDraft(catalog, intake, AgentProposal(altered, emptyList()), emptyList())
+            }
+        }
+        for (invalid in listOf(add.copy(reason = " "), add.copy(machine = "fake"),
+            add.copy(machine = "hip"), add.copy(action = MachineAction.REMOVE))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                verifiedDraft(catalog, intake, AgentProposal(plan, listOf(invalid)), emptyList())
+            }
+        }
+    }
+
+    @Test fun `Hub readings require both test and result`() {
+        val bad = intake.reading.copy(flexibility = listOf(FlexibilityTest("Shoulder", "")))
+        assertThrows(PlanValidation::class.java) { catalog.checkIntake(intake.copy(reading = bad)) }
+    }
+
     @Test fun `customer PDF omits private intake and sales data`() {
         val pdf = customerPdf("Demo Müller",Review(intake,plan.copy(rationale="private offer"),true),catalog)
         Loader.loadPDF(pdf).use {
@@ -77,7 +114,7 @@ class TransformationTest {
             assertTrue(text.contains("Demo Müller"))
             val fonts = it.getPage(0).resources
             assertTrue(fonts.fontNames.map { key -> fonts.getFont(key) }.any { font -> font.isEmbedded && "Roboto" in font.name })
-            assertTrue(text.contains("Leg press") && text.contains("128 g protein"))
+            assertTrue(text.contains("Hip") && text.contains("128 g protein"))
             assertFalse(text.contains("private"))
             assertEquals(2,it.numberOfPages)
         }
@@ -94,10 +131,12 @@ class TransformationTest {
         store.run(DefaultApplicationArguments())
         val c=store.catalog()
         c.validate(intake,template(c,intake))
-        val original=Review(intake,plan,true)
+        val measured = intake.reading.copy(flexibility = listOf(FlexibilityTest("Shoulder left", "75°")))
+        val original=Review(intake.copy(reading = measured),plan,true)
         store.append(id,original)
         store.append(id,original.copy(intake=intake.copy(reading=intake.reading.copy(weight=78.0))))
         assertEquals(listOf(78.0,80.0),store.history(id).map { it.review.intake.reading.weight })
+        assertEquals(measured.flexibility, store.history(id).last().review.intake.reading.flexibility)
         assertTrue(store.history("unknown").isEmpty())
     }
 }

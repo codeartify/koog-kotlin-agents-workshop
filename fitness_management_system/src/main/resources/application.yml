@@ -33,9 +33,8 @@ app:
   kafka:
     topics:
       managing-customer: managing-customer.integration-events.v1
-workshop:
   seed:
-    enabled: ${WORKSHOP_SEED_ENABLED:true}
+    enabled: ${APP_SEED_SAMPLES:false}
 ai:
   koog:
     google:

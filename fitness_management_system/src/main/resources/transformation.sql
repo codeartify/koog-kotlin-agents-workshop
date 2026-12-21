@@ -27,7 +27,7 @@ insert into transformation_item(id,kind,label,chf) values
 ('group','RUN','Running school 1:3 · 6 sessions',380)
 on conflict do nothing;
 
--- Internal workshop notes. Source links support principles, not local protocols or prices.
+-- Coaching guidance. Source links support principles, not local protocols or prices.
 insert into transformation_guide(id,title,instruction,source) values
 ('strength','Strength and progression · ACSM 2026',
 'Start with supervised technique and mobility for observed limitations. Train major muscle groups twice weekly when possible. Increase resistance gradually after controlled repetitions. Set local doses with the trainer.',
@@ -41,7 +41,13 @@ insert into transformation_guide(id,title,instruction,source) values
 ('sleep','Sleep · AASM and SRS 2015',
 'Discuss regular sleep and a consistent wind-down routine. Adults aged 18–60 should generally sleep at least seven hours regularly.',
 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/'),
-('gait','Movement and reviews · workshop protocol',
-'Observe walking at a comfortable speed. Recheck walking, seca and the same strength stations together. Weight-only self checks do not include BIA. Do not diagnose gait disorders.',
-'Internal coaching protocol · illustrative')
+('gait','Movement and reviews · trainer protocol',
+'Observe walking at a comfortable speed. Recheck walking, seca, EGYM Hub flexibility and the same strength stations together. Weight-only self checks do not include BIA. Do not diagnose gait disorders.',
+'Internal coaching protocol')
 on conflict do nothing;
+
+-- Refresh the original default wording without replacing customised guidance.
+update transformation_guide
+set title = 'Movement and reviews · trainer protocol', source = 'Internal coaching protocol'
+where id = 'gait' and title = 'Movement and reviews · workshop protocol'
+and source = 'Internal coaching protocol · illustrative';

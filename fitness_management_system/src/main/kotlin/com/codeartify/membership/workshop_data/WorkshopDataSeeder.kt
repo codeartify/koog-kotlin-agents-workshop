@@ -37,10 +37,10 @@ import org.springframework.stereotype.Component
 
 @Component
 @ConditionalOnProperty(
-    prefix = "workshop.seed",
+    prefix = "app.seed",
     name = ["enabled"],
     havingValue = "true",
-    matchIfMissing = true
+    matchIfMissing = false
 )
 class WorkshopDataSeeder(
     private val customerRepository: CustomerCacheRepository,

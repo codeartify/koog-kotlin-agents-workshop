@@ -40,7 +40,7 @@ interface ConversationMessage {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  protected readonly planning = signal(false);
+  protected readonly planning = signal(true);
   private readonly http = inject(HttpClient);
   private readonly conversationId = crypto.randomUUID();
 
@@ -51,7 +51,7 @@ export class App {
   protected readonly result = signal<StaffAssistantResponse | null>(null);
 
   protected readonly examples = [
-    'Find member Maya and explain the current membership status.',
+    'What is the current status of this membership?',
     'What happened to this membership, and what can staff safely propose?',
     'Check whether an open invoice explains the suspension.',
   ];
@@ -90,7 +90,7 @@ export class App {
 
   private describeError(error: unknown): string {
     if (error instanceof HttpErrorResponse && error.status === 503) {
-      return 'No LLM provider is configured. Add GOOGLE_API_KEY to the workshop .env file and restart the stack.';
+      return 'The assistant is unavailable. Ask your administrator to configure the AI provider.';
     }
     return 'The assistant could not complete this request. Check the backend logs and try again.';
   }

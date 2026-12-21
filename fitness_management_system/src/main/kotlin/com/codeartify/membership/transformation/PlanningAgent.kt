@@ -16,7 +16,27 @@ import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import java.util.concurrent.CopyOnWriteArraySet
 
-data class Draft(val plan: Plan, val trace: List<String>)
+enum class MachineAction { ADD, REMOVE }
+data class MachineSuggestion(val machine: String, val action: MachineAction, val reason: String)
+data class AgentProposal(val plan: Plan, val suggestions: List<MachineSuggestion>)
+data class Draft(
+    val plan: Plan, val trace: List<String>, val suggestions: List<MachineSuggestion> = emptyList()
+)
+
+// Equipment changes are advisory. No model-written exercise may change the trainer's selection.
+fun verifiedDraft(c: Catalog, i: Intake, proposal: AgentProposal, trace: List<String>): Draft {
+    val selected = i.selected.toSet()
+    val suggestions = proposal.suggestions
+    require(suggestions.distinctBy { it.machine }.size == suggestions.size)
+    suggestions.forEach {
+        require(it.machine in c.machines() && it.reason.isNotBlank() && it.reason.length <= 500)
+        require((it.action == MachineAction.REMOVE) == (it.machine in selected))
+    }
+    val plan = proposal.plan.copy(macros = targets(i))
+    require(plan.phases.all { phase -> phase.exercises.map { it.machine }.toSet() == selected })
+    c.validate(i, plan, draft = true)
+    return Draft(plan, trace, suggestions)
+}
 
 @LLMDescription("Read-only planning tools for one assessment")
 class PlanningTools(private val catalog: Catalog, private val intake: Intake, private val json: ObjectMapper) : ToolSet {
@@ -71,12 +91,19 @@ class PlanningAgent(
                 Respond in English. Adapt the supplied template to goals, habits, availability, movement,
                 measured strength and change since previous reading. An empty gait field means unassessed.
                 Never infer gait findings when observations are missing. Address limitations first with suitable
-                mobility and technique. Respect selected stations, add relevant ones only. Plan progressive
+                mobility and technique. Use EGYM Hub flexibility results exactly as recorded, including units and side.
+                Do not infer missing results. Strength measurements are not selections.
+                In every phase prescribe exactly the trainer-selected machine IDs, even when recommending
+                removal. When selection is empty, leave exercises empty. Never apply equipment changes.
+                Use suggestions only for meaningful changes. Each suggestion has machine (an active ID),
+                action (ADD for an unselected machine, REMOVE for a selected one), and reason (one concrete
+                explanation based on the assessment, under 500 characters). At most one per machine.
+                Suggestions are private to the trainer. Return [] if none are warranted. Plan progressive
                 phases up to week 52, A for full body or alternate A/B if useful. Sets 1–5, reps 1–30.
                 Give concrete coaching cues and a walking or running lesson. Set sorted unique review weeks
                 within the plan. Tailor meals and recovery. Keep macros unchanged. Offer only proportionate
                 options within stated interest. Never upsell, at most one running format. Explain tradeoffs
-                in trainer-only rationale. Return just the Plan JSON matching template, no extra fields.
+                in trainer-only rationale. Return only {"plan": <Plan matching template>, "suggestions": []} with no extra fields.
             """.trimIndent()
         )
         val prompt = json.writeValueAsString(mapOf("intake" to i, "previous" to previous, "template" to template(c,i)))
@@ -84,11 +111,11 @@ class PlanningAgent(
             ?: throw ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT)
         try {
             require(lookup.trace.containsAll(listOf("equipment","offers")) && lookup.trace.any { it.startsWith("guide/") })
-            val result = json.readValue(raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```"), Plan::class.java)
-                .copy(macros = targets(i))
-            c.validate(i, result)
-            require(result.phases.flatMap { it.exercises }.map { it.machine }.containsAll(i.selected))
-            return Draft(result, lookup.trace.toList())
+            val proposal = json.readValue(
+                raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```"),
+                AgentProposal::class.java
+            )
+            return verifiedDraft(c, i, proposal, lookup.trace.toList())
         } catch (_: Exception) {
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unverified proposal")
         }
@@ -96,8 +123,7 @@ class PlanningAgent(
 }
 
 fun template(c: Catalog, i: Intake): Plan {
-    val stations = (i.selected + i.reading.strength.map { it.machine } +
-        listOf("hip", "leg", "row", "press").filter { it in c.machines() }).distinct()
+    val stations = i.selected
     val weeks = when (i.commitment) { "trial" -> 4; "quarter" -> 12; else -> 52 }
     val focus = listOf(
         "Review movement with your coach. Practise comfortable mobility and controlled technique before adding load.",
