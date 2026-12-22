@@ -34,13 +34,41 @@ interface ConversationMessage {
 }
 
 @Component({
-  selector: 'app-root',
+  selector: 'staff-console',
+  host: {
+    '(window:appinstalled)': 'installed.set(true)',
+    '(window:beforeinstallprompt)': 'offerInstall($event)',
+  },
   imports: [TranslatePipe, Transformation],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
+  protected readonly installed = signal(
+    window.matchMedia('(display-mode: standalone)').matches ||
+      !!(navigator as Navigator & { standalone?: boolean }).standalone,
+  );
+  protected readonly installPrompt = signal<(Event & { prompt(): Promise<unknown> }) | null>(null);
+
+  protected offerInstall(event: Event) {
+    if (!('prompt' in event) || typeof event.prompt !== 'function') return;
+    event.preventDefault();
+    this.installPrompt.set(event as Event & { prompt(): Promise<unknown> });
+  }
+
+  protected async install(help: HTMLDialogElement) {
+    const prompt = this.installPrompt();
+    if (!prompt) return;
+    this.installPrompt.set(null);
+    try {
+      await prompt.prompt();
+      help.close();
+    } catch {
+      // Keep the platform instructions available if the browser declined the prompt.
+    }
+  }
+
   protected readonly planning = signal(true);
   readonly locale = inject(TranslateService);
   private readonly http = inject(HttpClient);

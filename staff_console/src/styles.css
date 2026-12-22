@@ -36,3 +36,41 @@ select {
   background: var(--lime);
   color: black;
 }
+
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+@media (pointer: coarse) {
+  button,
+  summary,
+  select {
+    touch-action: manipulation;
+  }
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+dialog {
+  box-sizing: border-box;
+  width: min(410px, 92vw);
+  padding: 24px;
+  background: var(--panel);
+  color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+dialog::backdrop {
+  background: #000b;
+}
+dialog img {
+  border-radius: 12px;
+}
+dialog p {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 6px 0 24px;
+}

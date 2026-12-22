@@ -12,6 +12,42 @@
     <option value="de-CH">Deutsch (CH)</option>
     <option value="en">English</option>
   </select>
+  @if (!installed()) {
+    <button
+      class="install"
+      (click)="help.showModal()"
+      [attr.aria-label]="'installApp' | translate"
+      [title]="'installApp' | translate"
+    >
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+      </svg>
+    </button>
+    <dialog #help aria-labelledby="install-title">
+      <img src="icons/app-180.png" width="56" height="56" alt="" />
+      <h2 id="install-title">{{ 'installApp' | translate }}</h2>
+      @if (installPrompt()) {
+        <button class="switch" (click)="install(help)">{{ 'installApp' | translate }}</button>
+      }
+      <strong>iPad · Safari</strong>
+      <p>{{ 'installSafari' | translate }}</p>
+      <strong>Android · Chrome</strong>
+      <p>{{ 'installChrome' | translate }}</p>
+      <form method="dialog">
+        <button class="switch">{{ 'closeInstall' | translate }}</button>
+      </form>
+    </dialog>
+  }
   <button class="switch" (click)="planning.set(!planning())">
     {{
       planning() ? ('membershipAssistant' | translate) : ('transformationPlansLabel' | translate)

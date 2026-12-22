@@ -18,6 +18,7 @@
   height: auto;
 }
 .switch {
+  min-height: 44px;
   cursor: pointer;
   font-weight: 700;
   color: var(--ink);
@@ -468,12 +469,34 @@ summary {
   font: inherit;
 }
 @media (max-width: 620px) {
-  .topbar {
-    flex-wrap: wrap;
-    padding: 12px;
-    gap: 8px;
-  }
   .switch {
     width: 100%;
+  }
+}
+.install {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #505050;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--lime);
+  cursor: pointer;
+}
+dialog .switch {
+  display: block;
+  margin-bottom: 12px;
+}
+@media (max-width: 740px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px;
+  }
+  .language {
+    min-width: 0;
+    padding: 6px;
   }
 }

@@ -204,3 +204,13 @@ test('language choice survives a reload and applies to the draft and supplements
   await expect(page.getByText(/Plan language/)).toBeVisible();
   await expect(page.getByLabel('Progression').first()).toHaveValue(/Bewegungen/);
 });
+
+test('keeps unsaved intake in memory through a connection loss', async ({ page, context }) => {
+  const goals = page.getByLabel('Training goals');
+  await goals.fill('Build strength');
+  await context.setOffline(true);
+  await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
+  await expect(goals).toBeHidden();
+  await context.setOffline(false);
+  await expect(goals).toHaveValue('Build strength');
+});

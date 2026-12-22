@@ -4,6 +4,14 @@ Run `docker compose up --build` and open [the staff console](http://localhost:42
 
 **Synthetic data only.** This deployment has no staff authentication or customer-level access controls. Keep it on an isolated development machine. Before handling real health records, add access control, audit and retention policies, secure transport and storage, an approved provider agreement, consent management and professional review of the coaching rules. The database records the trainer’s statement of consent. It cannot establish who made the statement or whether the customer understood it.
 
+## Tablet installation
+
+Serve the production frontend at the root of a dedicated HTTPS origin trusted by the tablet. Route both the frontend and `/api/` through the same origin. The included nginx container expects TLS termination upstream. The development server disables the service worker.
+
+Open the site online. Tap the download icon in the header for installation instructions in the selected language. On iPad use Safari’s Share menu and Add to Home Screen, enabling Open as Web App if offered. In Android Chrome use Add to Home screen and Install. Launch FitnessLab from its icon and open it online once before testing airplane mode.
+
+The service worker preloads only public interface assets. The offline screen waits for the device to reconnect. Leaving the app open keeps the current form in memory, but closing, reloading or OS eviction can lose unsaved work. Check the outcome of any interrupted save before retrying. No background sync is performed. Downloaded PDFs remain separate files on the device.
+
 ## Language
 
 The staff console starts in Swiss Standard German (`de-CH`). Choose English in the header to switch both assistants. Only the language preference is stored in browser local storage. Angular uses bundled ngx-translate dictionaries and sends the selected language in `Accept-Language`. Unsupported or missing language preferences default to Swiss Standard German.

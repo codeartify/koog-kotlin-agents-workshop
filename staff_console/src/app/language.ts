@@ -28,5 +28,5 @@ export function translations(lang: Language) {
 export const languageHeader: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/')) return next(request);
   const lang = inject(TranslateService).currentLang() ?? 'de-CH';
-  return next(request.clone({ setHeaders: { 'Accept-Language': lang } }));
+  return next(request.clone({ setHeaders: { 'Accept-Language': lang, 'ngsw-bypass': 'true' } }));
 };

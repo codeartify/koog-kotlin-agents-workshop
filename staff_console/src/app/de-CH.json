@@ -279,5 +279,12 @@
   "chooseCsv": "CSV auswählen",
   "savedReviews": "Check-ins",
   "savedReview": "Check-in",
-  "wrongLanguage": "Die KI-Antwort konnte nicht bestätigt werden. Prüfe die Sprache oder erstelle einen lokalen Entwurf."
+  "wrongLanguage": "Die KI-Antwort konnte nicht bestätigt werden. Prüfe die Sprache oder erstelle einen lokalen Entwurf.",
+  "installApp": "FitnessLab installieren",
+  "installSafari": "Wähle «Teilen» → «Zum Home-Bildschirm». Aktiviere «Als Web-App öffnen», falls angezeigt, und tippe auf «Hinzufügen».",
+  "installChrome": "Öffne das Menü ⋮ und wähle «Zum Startbildschirm hinzufügen» → «Installieren».",
+  "closeInstall": "Schliessen",
+  "offlineTitle": "Du bist offline",
+  "offlineInstructions": "Verbinde dein Gerät mit dem Internet. FitnessLab öffnet sich automatisch wieder.",
+  "offlineDraft": "Lass die App geöffnet. Ungespeicherte Eingaben gehen beim Neuladen oder Schliessen verloren."
 }

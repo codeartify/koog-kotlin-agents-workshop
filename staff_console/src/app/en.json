@@ -279,5 +279,12 @@
   "chooseCsv": "Choose CSV",
   "savedReviews": "saved reviews",
   "savedReview": "saved review",
-  "wrongLanguage": "The AI response could not be verified. Check the language or create a local draft."
+  "wrongLanguage": "The AI response could not be verified. Check the language or create a local draft.",
+  "installApp": "Install FitnessLab",
+  "installSafari": "Choose Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
+  "installChrome": "Open the ⋮ menu and choose Add to Home screen → Install.",
+  "closeInstall": "Close",
+  "offlineTitle": "You’re offline",
+  "offlineInstructions": "Reconnect to the internet. FitnessLab will reopen automatically.",
+  "offlineDraft": "Keep the app open. Closing or reloading it will discard unsaved changes."
 }
